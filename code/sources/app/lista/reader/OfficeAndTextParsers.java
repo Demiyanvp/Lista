@@ -158,8 +158,6 @@ public final class OfficeAndTextParsers {
                             }
                         } catch (Exception unused) {
                         }
-                    } catch (IOException e) {
-                        throw e;
                     } catch (Throwable th3) {
                         th = th3;
                         zipFile = zipFile3;
@@ -388,8 +386,6 @@ public final class OfficeAndTextParsers {
                 IoUtils.closeQuietly(zipFile3);
                 throw new RuntimeException(th5);
             }
-        } catch (IOException e5) {
-            throw e5;
         } catch (Exception e6) {
             throw new IOException("Ошибка чтения DOCX: " + e6.getMessage(), e6);
         } catch (Throwable th6) {
