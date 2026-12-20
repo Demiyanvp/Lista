@@ -301,57 +301,21 @@ public final class OnnxSparseTensor extends OnnxTensorLike {
         return getValuesShape(OnnxRuntime.ortApiHandle, this.nativeHandle);
     }
 
-    /* JADX WARN: Enum visitor error
-    jadx.core.utils.exceptions.JadxRuntimeException: Can't remove SSA var: r1v1 ai.onnxruntime.OnnxSparseTensor$SparseTensorType, still in use, count: 1, list:
-      (r1v1 ai.onnxruntime.OnnxSparseTensor$SparseTensorType) from 0x0030: FILLED_NEW_ARRAY 
-      (r0v0 ai.onnxruntime.OnnxSparseTensor$SparseTensorType)
-      (r1v1 ai.onnxruntime.OnnxSparseTensor$SparseTensorType)
-      (r3v1 ai.onnxruntime.OnnxSparseTensor$SparseTensorType)
-      (r0v0 ai.onnxruntime.OnnxSparseTensor$SparseTensorType)
-      (r5v1 ai.onnxruntime.OnnxSparseTensor$SparseTensorType)
-     A[WRAPPED] elemType: ai.onnxruntime.OnnxSparseTensor$SparseTensorType
-    	at jadx.core.utils.InsnRemover.removeSsaVar(InsnRemover.java:162)
-    	at jadx.core.utils.InsnRemover.unbindResult(InsnRemover.java:127)
-    	at jadx.core.utils.InsnRemover.lambda$unbindInsns$1(InsnRemover.java:99)
-    	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
-    	at jadx.core.utils.InsnRemover.unbindInsns(InsnRemover.java:98)
-    	at jadx.core.utils.InsnRemover.removeAllAndUnbind(InsnRemover.java:252)
-    	at jadx.core.dex.visitors.EnumVisitor.convertToEnum(EnumVisitor.java:180)
-    	at jadx.core.dex.visitors.EnumVisitor.visit(EnumVisitor.java:100)
-     */
-    /* JADX WARN: Failed to restore enum class, 'enum' modifier and super class removed */
-    public static final class SparseTensorType {
+    public enum SparseTensorType {
         UNDEFINED(0),
         COO(1),
         CSRC(2),
         BLOCK_SPARSE(4);
 
-        private static final SparseTensorType[] values;
         public final int value;
 
-        public static SparseTensorType valueOf(String str) {
-            return (SparseTensorType) Enum.valueOf(SparseTensorType.class, str);
+        SparseTensorType(int value) {
+            this.value = value;
         }
 
-        public static SparseTensorType[] values() {
-            return (SparseTensorType[]) $VALUES.clone();
-        }
-
-        static {
-            SparseTensorType sparseTensorType = UNDEFINED;
-            values = new SparseTensorType[]{sparseTensorType, r1, r3, sparseTensorType, r5};
-        }
-
-        private SparseTensorType(int i) {
-            this.value = i;
-        }
-
-        public static SparseTensorType mapFromInt(int i) {
-            if (i > 0) {
-                SparseTensorType[] sparseTensorTypeArr = values;
-                if (i < sparseTensorTypeArr.length) {
-                    return sparseTensorTypeArr[i];
-                }
+        public static SparseTensorType mapFromInt(int value) {
+            for (SparseTensorType type : values()) {
+                if (type.value == value) return type;
             }
             return UNDEFINED;
         }

@@ -208,92 +208,33 @@ public interface OfflineTtsBackend {
             }
         }
 
-        /* JADX DEBUG: Failed to insert an additional move for type inference into block B:35:0x00a0 */
-        /* JADX DEBUG: Failed to insert an additional move for type inference into block B:46:0x009e */
-        /* JADX WARN: Multi-variable type inference failed */
-        /* JADX WARN: Type inference failed for: r5v1 */
-        /* JADX WARN: Type inference failed for: r5v12 */
-        /* JADX WARN: Type inference failed for: r5v2 */
-        /* JADX WARN: Type inference failed for: r5v3 */
-        /* JADX WARN: Type inference failed for: r5v6 */
-        /* JADX WARN: Type inference failed for: r5v7 */
-        /* JADX WARN: Type inference failed for: r5v8, types: [java.io.BufferedOutputStream, java.io.Closeable] */
-        public static void copyAssetFileIfNeeded(Context context, String str, File file) throws IOException {
-            BufferedInputStream bufferedInputStream;
-            ?? r5;
-            if (file.isFile() && file.length() > 0) {
-                return;
+        public static void copyAssetFileIfNeeded(Context context, String assetPath, File destination) throws IOException {
+            if (destination.isFile() && destination.length() > 0) return;
+            File parent = destination.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                throw new IOException("Не удалось создать каталог модели: " + parent.getAbsolutePath());
             }
-            File parentFile = file.getParentFile();
-            if (parentFile != null && !parentFile.exists()) {
-                parentFile.mkdirs();
+            File temporary = new File(parent, destination.getName() + ".tmp");
+            if (temporary.exists() && !temporary.delete()) {
+                throw new IOException("Не удалось удалить временный файл: " + temporary.getAbsolutePath());
             }
-            File file2 = new File(parentFile, file.getName() + ".tmp");
-            if (file2.exists()) {
-                file2.delete();
+            try (BufferedInputStream input = new BufferedInputStream(context.getAssets().open(assetPath), 65536);
+                 BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(temporary), 65536)) {
+                byte[] buffer = new byte[65536];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                output.flush();
+            } catch (IOException error) {
+                temporary.delete();
+                throw error;
             }
-            byte[] bArr = new byte[65536];
-            BufferedInputStream bufferedInputStream2 = null;
-            try {
-                bufferedInputStream = new BufferedInputStream(context.getAssets().open(str), 65536);
-                try {
-                    r5 = new BufferedOutputStream(new FileOutputStream(file2), 65536);
-                    while (true) {
-                        try {
-                            int read = bufferedInputStream.read(bArr);
-                            if (read <= 0) {
-                                break;
-                            } else {
-                                r5.write(bArr, 0, read);
-                            }
-                        } catch (IOException e) {
-                            e = e;
-                            bufferedInputStream2 = bufferedInputStream;
-                            r5 = r5;
-                            try {
-                                file2.delete();
-                                throw e;
-                            } catch (Throwable th) {
-                                th = th;
-                                bufferedInputStream = bufferedInputStream2;
-                                bufferedInputStream2 = r5;
-                                IoUtils.closeQuietly(bufferedInputStream2);
-                                IoUtils.closeQuietly(bufferedInputStream);
-                                throw th;
-                            }
-                        } catch (Throwable th2) {
-                            th = th2;
-                            bufferedInputStream2 = r5;
-                            IoUtils.closeQuietly(bufferedInputStream2);
-                            IoUtils.closeQuietly(bufferedInputStream);
-                            throw th;
-                        }
-                    }
-                    IoUtils.closeQuietly(r5);
-                    IoUtils.closeQuietly(bufferedInputStream);
-                    if (file.exists()) {
-                        file.delete();
-                    }
-                    if (file2.renameTo(file)) {
-                        return;
-                    }
-                    file2.delete();
-                    throw new IOException("Не удалось сохранить файл модели: " + file.getName());
-                } catch (IOException e2) {
-                    e = e2;
-                    r5 = 0;
-                } catch (Throwable th3) {
-                    th = th3;
-                    IoUtils.closeQuietly(bufferedInputStream2);
-                    IoUtils.closeQuietly(bufferedInputStream);
-                    throw th;
-                }
-            } catch (IOException e3) {
-                e = e3;
-                r5 = 0;
-            } catch (Throwable th4) {
-                th = th4;
-                bufferedInputStream = null;
+            if (destination.exists() && !destination.delete()) {
+                temporary.delete();
+                throw new IOException("Не удалось заменить файл модели: " + destination.getName());
+            }
+            if (!temporary.renameTo(destination)) {
+                temporary.delete();
+                throw new IOException("Не удалось сохранить файл модели: " + destination.getName());
             }
         }
 
