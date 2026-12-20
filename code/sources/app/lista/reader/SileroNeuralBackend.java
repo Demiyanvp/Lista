@@ -430,38 +430,38 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
     /* JADX DEBUG: Multi-variable search result rejected for r15v12, resolved type: ai.onnxruntime.OrtSession$Result */
     /* JADX WARN: Multi-variable type inference failed */
     private short[] synthesizeOneLocked(String str, VoiceSpec voiceSpec, float f) throws OrtException {
-        OrtSession.Result result;
+        OrtSession.Result result = null;
         Throwable th;
-        OnnxTensor onnxTensor;
-        OnnxTensor onnxTensor2;
-        OnnxTensor onnxTensor3;
-        OnnxTensor onnxTensor4;
-        OnnxTensor onnxTensor5;
-        OnnxTensor onnxTensor6;
-        OnnxTensor onnxTensor7;
-        OnnxTensor onnxTensor8;
-        OnnxTensor onnxTensor9;
-        AutoCloseable onnxTensor10;
-        AutoCloseable onnxTensor11;
-        AutoCloseable onnxTensor12;
-        AutoCloseable onnxTensor13;
-        long j;
-        OnnxTensor createTensor;
-        OnnxTensor createTensor2;
-        OnnxTensor onnxTensor14;
-        OnnxTensor onnxTensor15;
-        AutoCloseable onnxTensor16;
-        float[] fArr;
-        String str2;
-        String str3;
-        OnnxTensor onnxTensor17;
-        float[] fArr2;
-        int i;
-        AutoCloseable onnxTensor18;
-        AutoCloseable onnxTensor19;
-        OnnxTensor onnxTensor20;
-        OnnxTensor onnxTensor21;
-        short[] sArr;
+        OnnxTensor onnxTensor = null;
+        OnnxTensor onnxTensor2 = null;
+        OnnxTensor onnxTensor3 = null;
+        OnnxTensor onnxTensor4 = null;
+        OnnxTensor onnxTensor5 = null;
+        OnnxTensor onnxTensor6 = null;
+        OnnxTensor onnxTensor7 = null;
+        OnnxTensor onnxTensor8 = null;
+        OnnxTensor onnxTensor9 = null;
+        AutoCloseable onnxTensor10 = null;
+        AutoCloseable onnxTensor11 = null;
+        AutoCloseable onnxTensor12 = null;
+        AutoCloseable onnxTensor13 = null;
+        long j = 0L;
+        OnnxTensor createTensor = null;
+        OnnxTensor createTensor2 = null;
+        OnnxTensor onnxTensor14 = null;
+        OnnxTensor onnxTensor15 = null;
+        AutoCloseable onnxTensor16 = null;
+        float[] fArr = null;
+        String str2 = "type_ids";
+        String str3 = "speaker_ids";
+        OnnxTensor onnxTensor17 = null;
+        float[] fArr2 = null;
+        int i = 0;
+        AutoCloseable onnxTensor18 = null;
+        AutoCloseable onnxTensor19 = null;
+        OnnxTensor onnxTensor20 = null;
+        OnnxTensor onnxTensor21 = null;
+        short[] sArr = new short[TYPE_STATEMENT];
         String str4 = "type_ids";
         String str5 = "speaker_ids";
         String normalize = RussianNumberNormalizer.normalize(str);
@@ -570,17 +570,18 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                 closeQuietly(onnxTensor7);
                 throw th;
             }
-        } catch (Throwable th5) {
-            result = null;
-            th = th5;
-            onnxTensor = null;
-            onnxTensor2 = null;
-            onnxTensor3 = null;
-            onnxTensor4 = null;
-            onnxTensor5 = null;
-            onnxTensor6 = null;
-            onnxTensor7 = null;
-            onnxTensor8 = null;
+        } catch (Throwable error) {
+            closeQuietly(result);
+            closeQuietly(onnxTensor);
+            closeQuietly(onnxTensor2);
+            closeQuietly(onnxTensor3);
+            closeQuietly(onnxTensor4);
+            closeQuietly(onnxTensor5);
+            closeQuietly(onnxTensor6);
+            closeQuietly(onnxTensor7);
+            closeQuietly(onnxTensor8);
+            if (error instanceof OrtException) throw (OrtException) error;
+            throw new RuntimeException(error);
         }
         try {
             OnnxTensor createTensor3 = OnnxTensor.createTensor(this.env, LongBuffer.wrap(jArr3), new long[]{1, j});
