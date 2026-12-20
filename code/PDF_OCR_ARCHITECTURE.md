@@ -4,5 +4,5 @@
 - Для таких страниц при наличии локальных моделей запускается `PpOcrV5Mobile` (ONNX Runtime), результаты добавляются в обычные главы `BookModel`.
 - `BookEngine.openBookDescriptor()` показывает PDF в текстовом reflow-режиме, если удалось извлечь или распознать текст. Существующий TTS затем читает его без отдельного механизма озвучивания. Если текста нет и моделей нет, остается прежний просмотр PDF-страниц.
 - `PdfHandler.renderPageBitmap()` рендерит страницу для OCR; каждый bitmap освобождается после распознавания.
-- Ожидаемые файлы в `assets/ocr/ppocrv5_mobile/`: `det.onnx`, `rec.onnx`, `ppocrv5_mobile_dict.txt`. Модели не содержатся в исходных частях архива, поэтому сканы останутся без OCR, пока эти официальные веса и согласованный словарь не добавлены при сборке.
-- Требуется `com.tom-roush:pdfbox-android:2.0.27.0`; зависимость объявлена в добавленном Gradle-модуле. GitHub Actions собирает debug APK и публикует его как artifact. Подробности и ограничения — в корневом `PDF_OCR_SETUP.md`.
+- В `assets/ocr/ppocrv5_mobile/` включены PP-OCRv5 Mobile detector, Cyrillic recognizer, соответствующий словарь, NOTICE и Apache 2.0 license. Источник и SHA-256 закреплены в `NOTICE.txt`.
+- Требуется `com.tom-roush:pdfbox-android:2.0.27.0`; зависимость объявлена в Gradle-модуле. GitHub Actions настроен на сборку debug APK и публикацию artifact, но настройка workflow сама по себе не подтверждает успешную компиляцию. Подробности и ограничения — в корневом `PDF_OCR_SETUP.md`.

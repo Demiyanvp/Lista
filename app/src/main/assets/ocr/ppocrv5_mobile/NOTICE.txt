@@ -1,0 +1,31 @@
+PP-OCRv5 Mobile OCR model bundle
+=================================
+
+The bundled ONNX weights are PP-OCRv5 Mobile models converted from the
+PaddleOCR project and distributed in the PP-OCRv5 ONNX model collection:
+https://github.com/403323726/PP-OCRv5/tree/376ddf95322d6fcf41b489abc3780ff53b235ee
+
+Pinned source files at that repository revision:
+- det/ch_PP-OCRv5_det_mobile.onnx
+  https://github.com/403323726/PP-OCRv5/blob/376ddf95322d6fcf41b489abc3780ff53b235ee/det/ch_PP-OCRv5_det_mobile.onnx
+  SHA-256: 4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae
+- rec/cyrillic_PP-OCRv5_rec_mobile.onnx
+  https://github.com/403323726/PP-OCRv5/blob/376ddf95322d6fcf41b489abc3780ff53b235ee/rec/cyrillic_PP-OCRv5_rec_mobile.onnx
+  SHA-256: 90f761b4bfcce0c8c561c0cb5c887b0971d3ec01c32164bdf7374a35b0982711
+- dict/ppocrv5_cyrillic_dict.txt
+  https://github.com/403323726/PP-OCRv5/blob/376ddf95322d6fcf41b489abc3780ff53b235ee/dict/ppocrv5_cyrillic_dict.txt
+  SHA-256: db40aa52ceb112055be80c694afdf655d5d2c4f7873704524cc16a447ca913ba
+
+The dictionary is byte-for-byte the character metadata embedded in the
+recognition ONNX model (850 characters; output has 852 CTC classes including
+blank and space). This pairing is required for correct CTC decoding.
+
+PaddleOCR and the model files are identified by their upstream distributors as
+Apache License 2.0. The license text is included as LICENSE-Apache-2.0.txt.
+The ONNX files are unmodified; the standalone dictionary is extracted from the
+recognizer's embedded character metadata. See the pinned source repository and
+PaddleOCR project for attribution and any upstream notices.
+
+These models are bundled for offline inference. The app's OCR post-processing
+is an independent lightweight Android adapter and is not PaddleOCR's complete
+reference post-processing implementation.

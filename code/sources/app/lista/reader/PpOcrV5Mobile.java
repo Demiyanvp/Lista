@@ -18,9 +18,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Offline PP-OCRv5 mobile inference adapter. Place the official mobile ONNX
- * detector, recognizer and character dictionary in files/ocr/ppocrv5_mobile/.
- * The model files are deliberately not bundled in this source-only dump.
+ * Offline PP-OCRv5 mobile inference adapter. Bundled ONNX assets are copied
+ * into the app-private files/ocr/ppocrv5_mobile/ directory on first use.
  */
 public final class PpOcrV5Mobile implements AutoCloseable {
     public static final String MODEL_DIRECTORY = "ocr/ppocrv5_mobile";

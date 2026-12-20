@@ -1,6 +1,8 @@
-Optional model payload. Add the matching official PP-OCRv5 Mobile files here before building:
-- det.onnx
-- rec.onnx
-- ppocrv5_mobile_dict.txt
+PP-OCRv5 Mobile OCR weights bundled for Russian/Cyrillic scanned-PDF recognition.
 
-Model weights are not included in this repository. See PDF_OCR_SETUP.md for details.
+Files:
+- det.onnx — PP-OCRv5 Mobile text detector
+- rec.onnx — PP-OCRv5 Mobile Cyrillic text recognizer
+- ppocrv5_mobile_dict.txt — matching 850-character CTC dictionary
+
+Source revision, license, and SHA-256 checksums: NOTICE.txt.
