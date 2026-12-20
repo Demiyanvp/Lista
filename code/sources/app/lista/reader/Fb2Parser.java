@@ -1036,7 +1036,7 @@ public final class Fb2Parser {
     }
 
     public static byte[] decodeBase64(String str) {
-        int i;
+        int i = 0;
         if (str == null || str.isEmpty()) {
             return new byte[0];
         }

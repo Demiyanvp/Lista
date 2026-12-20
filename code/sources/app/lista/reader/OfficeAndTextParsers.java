@@ -646,10 +646,6 @@ public final class OfficeAndTextParsers {
         bookModel.renderKind = "reflow";
         ZipFile zipFile4 = new ZipFile(file);
         try {
-        } catch (Throwable th) {
-            th = th;
-        }
-        try {
             try {
                 ArrayList arrayList3 = new ArrayList();
                 ArrayList arrayList4 = new ArrayList();
@@ -724,14 +720,8 @@ public final class OfficeAndTextParsers {
                                 inputStream2.close();
                             }
                         } finally {
-                            if (inputStream2 == null) {
-                                throw th;
-                            }
-                            try {
-                                inputStream2.close();
-                                throw th;
-                            } catch (Throwable th2) {
-                                th.addSuppressed(th2);
+                            if (inputStream2 != null) {
+                                try { inputStream2.close(); } catch (Exception ignored) { }
                             }
                         }
                     } catch (Exception unused) {
@@ -918,18 +908,8 @@ public final class OfficeAndTextParsers {
                                                     str9 = str5;
                                                 }
                                             } catch (Throwable th3) {
-                                                th = th3;
-                                                Throwable th4 = th;
-                                                if (inputStream3 == null) {
-                                                    throw th4;
-                                                }
-                                                try {
-                                                    inputStream3.close();
-                                                    throw th4;
-                                                } catch (Throwable th5) {
-                                                    th4.addSuppressed(th5);
-                                                    throw th4;
-                                                }
+                                                IoUtils.closeQuietly(inputStream3);
+                                                throw new RuntimeException(th3);
                                             }
                                         } else {
                                             zipFile3 = zipFile4;
@@ -976,8 +956,7 @@ public final class OfficeAndTextParsers {
                                 } catch (IOException e) {
                                     throw e;
                                 } catch (Exception e2) {
-                                    e = e2;
-                                    throw new IOException("Ошибка чтения XLSX: " + e.getMessage(), e);
+                                    throw new IOException("Ошибка чтения XLSX: " + e2.getMessage(), e2);
                                 }
                             }
                             sb.append("</table></div>");
@@ -986,7 +965,7 @@ public final class OfficeAndTextParsers {
                             str2 = str12;
                             bookModel.toc.add(new BookModel.TocItem(str10, size, 0, str2));
                         } catch (Throwable th6) {
-                            th = th6;
+                            throw new RuntimeException(th6);
                         }
                     }
                     i8 = i + 1;
@@ -1001,14 +980,13 @@ public final class OfficeAndTextParsers {
                 IoUtils.closeQuietly(zipFile5);
                 return bookModel;
             } catch (Exception e3) {
-                e = e3;
+                throw new IOException("Ошибка чтения XLSX: " + e3.getMessage(), e3);
             }
         } catch (IOException e4) {
             throw e4;
         } catch (Throwable th7) {
-            th = th7;
             IoUtils.closeQuietly(zipFile4);
-            throw th;
+            throw new RuntimeException(th7);
         }
     }
 
