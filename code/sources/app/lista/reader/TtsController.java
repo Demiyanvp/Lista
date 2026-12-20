@@ -215,69 +215,39 @@ public class TtsController {
         Code decompiled incorrectly, please refer to instructions dump.
     */
     public synchronized JSONObject getInfoJson() {
-        JSONObject jSONObject;
-        boolean z;
-        boolean z2;
-        boolean z3;
-        jSONObject = new JSONObject();
+        JSONObject info = new JSONObject();
+        boolean hasOffline = this.offlineBackend != null && !this.offlineBroken;
+        boolean supportsRoles = hasOffline && this.offlineBackend.getVoices().size() >= 2;
         try {
-            z = true;
-            z2 = (this.offlineBackend == null || this.offlineBroken) ? false : true;
-            jSONObject.put("hasBuiltin", z2);
-            jSONObject.put("engineId", z2 ? this.offlineBackend.getEngineId() : "system");
-            jSONObject.put("engineTitle", z2 ? this.offlineBackend.getEngineTitle() : "Системный синтез речи Android");
-            jSONObject.put("licenseNote", z2 ? this.offlineBackend.getLicenseNote() : "");
-        } catch (Exception unused) {
-        }
-        if (z2 && !this.offlineBackend.supportsPitchControl()) {
-            z3 = false;
-            jSONObject.put("supportsPitch", z3);
-            jSONObject.put("supportsRoles", !z2 && this.offlineBackend.getVoices().size() >= 2);
-            jSONObject.put("engineMode", !shouldUseOffline() ? "builtin" : "system");
-            jSONObject.put("voiceId", this.voiceId);
-            jSONObject.put("voiceLabel", !z2 ? this.offlineBackend.getVoiceLabel(this.voiceId) : "Системный");
-            if (this.roleMode || !z2 || this.offlineBackend.getVoices().size() < 2) {
-                z = false;
-            }
-            jSONObject.put("roleMode", z);
-            jSONObject.put("pitch", this.pitch);
-            jSONObject.put("rate", this.rate);
-            JSONArray jSONArray = new JSONArray();
-            if (z2) {
-                for (OfflineTtsBackend.VoiceOption voiceOption : this.offlineBackend.getVoices()) {
-                    JSONObject jSONObject2 = new JSONObject();
-                    jSONObject2.put("id", voiceOption.id);
-                    jSONObject2.put("label", voiceOption.label);
-                    jSONObject2.put("gender", voiceOption.gender);
-                    jSONObject2.put("subtitle", voiceOption.subtitle);
-                    jSONArray.put(jSONObject2);
+            info.put("hasBuiltin", hasOffline);
+            info.put("engineId", hasOffline ? this.offlineBackend.getEngineId() : "system");
+            info.put("engineTitle", hasOffline ? this.offlineBackend.getEngineTitle() : "Системный синтез речи Android");
+            info.put("licenseNote", hasOffline ? this.offlineBackend.getLicenseNote() : "");
+            info.put("supportsPitch", !hasOffline || this.offlineBackend.supportsPitchControl());
+            info.put("supportsRoles", supportsRoles);
+            info.put("engineMode", shouldUseOffline() ? "builtin" : "system");
+            info.put("voiceId", this.voiceId);
+            info.put("voiceLabel", hasOffline ? this.offlineBackend.getVoiceLabel(this.voiceId) : "Системный");
+            info.put("roleMode", this.roleMode && supportsRoles);
+            info.put("pitch", this.pitch);
+            info.put("rate", this.rate);
+            JSONArray voices = new JSONArray();
+            if (hasOffline) {
+                for (OfflineTtsBackend.VoiceOption voice : this.offlineBackend.getVoices()) {
+                    JSONObject item = new JSONObject();
+                    item.put("id", voice.id);
+                    item.put("label", voice.label);
+                    item.put("gender", voice.gender);
+                    item.put("subtitle", voice.subtitle);
+                    voices.put(item);
                 }
             }
-            jSONObject.put("voices", jSONArray);
+            info.put("voices", voices);
+        } catch (Exception ignored) {
         }
-        z3 = true;
-        jSONObject.put("supportsPitch", z3);
-        jSONObject.put("supportsRoles", !z2 && this.offlineBackend.getVoices().size() >= 2);
-        jSONObject.put("engineMode", !shouldUseOffline() ? "builtin" : "system");
-        jSONObject.put("voiceId", this.voiceId);
-        jSONObject.put("voiceLabel", !z2 ? this.offlineBackend.getVoiceLabel(this.voiceId) : "Системный");
-        if (this.roleMode) {
-        }
-        z = false;
-        jSONObject.put("roleMode", z);
-        jSONObject.put("pitch", this.pitch);
-        jSONObject.put("rate", this.rate);
-        JSONArray jSONArray2 = new JSONArray();
-        if (z2) {
-        }
-        jSONObject.put("voices", jSONArray2);
-        return jSONObject;
+        return info;
     }
 
-    /* JADX WARN: Removed duplicated region for block: B:46:0x0029 A[Catch: all -> 0x002d, TryCatch #0 {all -> 0x002d, blocks: (B:34:0x0005, B:36:0x000b, B:38:0x0013, B:40:0x0017, B:44:0x0021, B:46:0x0029, B:5:0x0031, B:7:0x0037, B:9:0x003f, B:11:0x0044, B:13:0x004c, B:15:0x0055, B:17:0x0072, B:19:0x0078, B:21:0x007c, B:23:0x0080, B:24:0x0083), top: B:33:0x0005 }] */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-    */
     public synchronized JSONObject configureVoice(String str, String str2, Boolean bool, Float f) {
         String str3;
         boolean z = false;
@@ -655,7 +625,7 @@ public class TtsController {
             @Override // java.lang.Runnable
             public void run() {
                 boolean z2;
-                boolean isCancelled;
+
                 try {
                     try {
                         DialogueSegmenter dialogueSegmenter = new DialogueSegmenter();
@@ -718,16 +688,9 @@ public class TtsController {
                                     }
                                     OfflineTtsBackend.PcmChunk synthesizeBuffer = TtsController.this.offlineBackend.synthesizeBuffer(segment.text, voiceForRole, TtsController.clamp(f * segment.rateMul, 0.55f, 2.2f), cancelCheck);
                                     if (cancelCheck.isCancelled()) {
-                                        do {
-                                            if (isCancelled) {
-                                                return;
-                                            } else {
-                                                try {
-                                                } catch (InterruptedException unused4) {
-                                                    return;
-                                                }
-                                            }
-                                        } while (!arrayBlockingQueue.offer(QueuedAudio.END, 120L, TimeUnit.MILLISECONDS));
+                                        while (!arrayBlockingQueue.offer(QueuedAudio.END, 120L, TimeUnit.MILLISECONDS)) {
+                                            if (Thread.currentThread().isInterrupted()) return;
+                                        }
                                         return;
                                     }
                                     if (synthesizeBuffer != null && synthesizeBuffer.samples != null && synthesizeBuffer.samples.length > 0) {
