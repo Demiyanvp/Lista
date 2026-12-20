@@ -596,173 +596,94 @@ public class BookStorage {
         }
     }
 
-    private byte[] renderZipCoverThumb(Uri uri, boolean z) {
-        InputStream inputStream;
-        ZipInputStream zipInputStream;
-        String name;
-        boolean z2;
-        byte[] readBoundedStream;
-        byte[] encodeDownsampledThumb;
-        byte[] readBoundedStream2;
-        byte[] bArr = null;
+    private byte[] renderZipCoverThumb(Uri uri, boolean preferNamedCover) {
+        InputStream input = null;
+        ZipInputStream zip = null;
+        byte[] fallback = null;
         try {
-            inputStream = this.context.getContentResolver().openInputStream(uri);
-        } catch (Throwable unused) {
-            inputStream = null;
-            zipInputStream = null;
-        }
-        if (inputStream != null) {
-            try {
-                zipInputStream = new ZipInputStream(inputStream);
-                byte[] bArr2 = null;
-                int i = 0;
-                while (true) {
-                    try {
-                        ZipEntry nextEntry = zipInputStream.getNextEntry();
-                        if (nextEntry == null || i >= 80) {
-                            break;
-                        }
-                        i++;
-                        if (!nextEntry.isDirectory() && (name = nextEntry.getName()) != null) {
-                            String lowerCase = name.toLowerCase(Locale.ROOT);
-                            if (!lowerCase.startsWith("__macosx/") && !lowerCase.contains("/.") && (lowerCase.endsWith(".jpg") || lowerCase.endsWith(".jpeg") || lowerCase.endsWith(".png") || lowerCase.endsWith(".webp"))) {
-                                if (nextEntry.getSize() <= 5242880) {
-                                    if (!lowerCase.contains("cover") && !lowerCase.contains("oblozh")) {
-                                        z2 = false;
-                                        if (z && !z2) {
-                                            if (bArr2 == null && (readBoundedStream2 = readBoundedStream(zipInputStream, 2097152)) != null && readBoundedStream2.length > 4096) {
-                                                bArr2 = readBoundedStream2;
-                                            }
-                                        }
-                                        readBoundedStream = readBoundedStream(zipInputStream, 4194304);
-                                        if (readBoundedStream != null && readBoundedStream.length > 512 && (encodeDownsampledThumb = encodeDownsampledThumb(readBoundedStream)) != null) {
-                                            IoUtils.closeQuietly(zipInputStream);
-                                            IoUtils.closeQuietly(inputStream);
-                                            return encodeDownsampledThumb;
-                                        }
-                                    }
-                                    z2 = true;
-                                    if (z) {
-                                        if (bArr2 == null) {
-                                            bArr2 = readBoundedStream2;
-                                        }
-                                    }
-                                    readBoundedStream = readBoundedStream(zipInputStream, 4194304);
-                                    if (readBoundedStream != null) {
-                                        IoUtils.closeQuietly(zipInputStream);
-                                        IoUtils.closeQuietly(inputStream);
-                                        return encodeDownsampledThumb;
-                                    }
-                                    continue;
-                                }
-                            }
-                        }
-                    } catch (Throwable unused2) {
+            input = this.context.getContentResolver().openInputStream(uri);
+            if (input == null) return null;
+            zip = new ZipInputStream(input);
+            int examined = 0;
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null && examined++ < 80) {
+                if (entry.isDirectory()) continue;
+                String name = entry.getName();
+                if (name == null) continue;
+                String lower = name.toLowerCase(Locale.ROOT);
+                if (lower.startsWith("__macosx/") || lower.contains("/.")
+                        || !(lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+                        || lower.endsWith(".png") || lower.endsWith(".webp"))) continue;
+                if (entry.getSize() > 5 * 1024 * 1024) continue;
+                byte[] image = readBoundedStream(zip, 4 * 1024 * 1024);
+                if (image == null || image.length <= 512) continue;
+                boolean namedCover = lower.contains("cover") || lower.contains("oblozh");
+                if (namedCover || fallback == null) {
+                    byte[] thumbnail = encodeDownsampledThumb(image);
+                    if (thumbnail != null && thumbnail.length > 0) {
+                        if (namedCover || !preferNamedCover) return thumbnail;
+                        fallback = thumbnail;
                     }
                 }
-            } catch (Throwable unused3) {
-                zipInputStream = null;
             }
-        } else {
-            IoUtils.closeQuietly(null);
-            IoUtils.closeQuietly(inputStream);
-            return bArr;
+            return fallback;
+        } catch (Exception ignored) {
+            return fallback;
+        } finally {
+            IoUtils.closeQuietly(zip);
+            IoUtils.closeQuietly(input);
         }
-        IoUtils.closeQuietly(zipInputStream);
-        IoUtils.closeQuietly(inputStream);
-        return bArr;
     }
 
-    /* JADX WARN: Code restructure failed: missing block: B:56:0x00c3, code lost:
-    
-        if (r7.length() < app.lista.reader.BookStorage.SCAN_THUMB_WIDTH) goto L23;
-     */
-    /* JADX WARN: Code restructure failed: missing block: B:58:0x00cb, code lost:
-    
-        if (r7.length() <= 4194304) goto L60;
-     */
-    /* JADX WARN: Code restructure failed: missing block: B:60:0x00ce, code lost:
-    
-        r0 = encodeDownsampledThumb(android.util.Base64.decode(r7, 0));
-     */
-    /* JADX WARN: Code restructure failed: missing block: B:61:0x00d6, code lost:
-    
-        app.lista.reader.IoUtils.closeQuietly(r13);
-        app.lista.reader.IoUtils.closeQuietly(r12);
-     */
-    /* JADX WARN: Code restructure failed: missing block: B:62:0x00dc, code lost:
-    
-        return r0;
-     */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-    */
-    private byte[] renderFb2CoverThumb(Uri uri, boolean z) {
-        InputStream inputStream;
-        ZipInputStream zipInputStream;
-        byte[] readBoundedStream;
-        int indexOf;
-        int indexOf2;
-        int indexOf3;
+    private byte[] renderFb2CoverThumb(Uri uri, boolean zipped) {
+        InputStream input = null;
+        ZipInputStream zip = null;
         try {
-            inputStream = this.context.getContentResolver().openInputStream(uri);
-        } catch (Throwable unused) {
-            inputStream = null;
-            zipInputStream = null;
-        }
-        if (inputStream != null) {
-            try {
-                if (z) {
-                    zipInputStream = new ZipInputStream(inputStream);
-                    int i = 0;
-                    while (true) {
-                        try {
-                            ZipEntry nextEntry = zipInputStream.getNextEntry();
-                            if (nextEntry == null || i >= 10) {
-                                break;
-                            }
-                            i++;
-                            if (!nextEntry.isDirectory() && nextEntry.getName().toLowerCase(Locale.ROOT).endsWith(".fb2")) {
-                                if (nextEntry.getSize() <= 8388608) {
-                                    readBoundedStream = readBoundedStream(zipInputStream, 6291456);
-                                }
-                            }
-                        } catch (Throwable unused2) {
-                        }
-                    }
-                    readBoundedStream = null;
-                } else {
-                    readBoundedStream = readBoundedStream(inputStream, 6291456);
-                    zipInputStream = null;
-                }
-                if (readBoundedStream != null && readBoundedStream.length >= SCAN_THUMB_WIDTH) {
-                    String str = new String(readBoundedStream, StandardCharsets.ISO_8859_1);
-                    String str2 = null;
-                    int i2 = 0;
-                    for (int i3 = 0; i3 < 6 && (indexOf = str.indexOf("<binary", i2)) >= 0 && (indexOf2 = str.indexOf(62, indexOf)) >= 0 && (indexOf3 = str.indexOf("</binary>", indexOf2)) >= 0; i3++) {
-                        String lowerCase = str.substring(indexOf, indexOf2).toLowerCase(Locale.ROOT);
-                        if (lowerCase.contains("image/")) {
-                            String substring = str.substring(indexOf2 + 1, indexOf3);
-                            if (lowerCase.contains("cover") || str2 == null) {
-                                str2 = substring;
-                                if (lowerCase.contains("cover")) {
-                                    break;
-                                }
-                            }
-                        }
-                        i2 = indexOf3 + 9;
+            input = this.context.getContentResolver().openInputStream(uri);
+            if (input == null) return null;
+            byte[] fb2 = null;
+            if (zipped) {
+                zip = new ZipInputStream(input);
+                ZipEntry entry;
+                int count = 0;
+                while ((entry = zip.getNextEntry()) != null && count++ < 10) {
+                    if (!entry.isDirectory() && entry.getName() != null
+                            && entry.getName().toLowerCase(Locale.ROOT).endsWith(".fb2")
+                            && entry.getSize() <= 8 * 1024 * 1024) {
+                        fb2 = readBoundedStream(zip, 6 * 1024 * 1024);
+                        if (fb2 != null) break;
                     }
                 }
-            } catch (Throwable unused3) {
-                zipInputStream = null;
+            } else {
+                fb2 = readBoundedStream(input, 6 * 1024 * 1024);
             }
-            IoUtils.closeQuietly(zipInputStream);
-            IoUtils.closeQuietly(inputStream);
+            if (fb2 == null || fb2.length < SCAN_THUMB_WIDTH) return null;
+            String xml = new String(fb2, StandardCharsets.ISO_8859_1);
+            String encodedCover = null;
+            int from = 0;
+            for (int i = 0; i < 6; i++) {
+                int start = xml.indexOf("<binary", from);
+                if (start < 0) break;
+                int openEnd = xml.indexOf('>', start);
+                int close = openEnd < 0 ? -1 : xml.indexOf("</binary>", openEnd + 1);
+                if (openEnd < 0 || close < 0) break;
+                String tag = xml.substring(start, openEnd).toLowerCase(Locale.ROOT);
+                if (tag.contains("image/")) {
+                    String value = xml.substring(openEnd + 1, close).replaceAll("\\s+", "");
+                    if (tag.contains("cover") || encodedCover == null) encodedCover = value;
+                    if (tag.contains("cover")) break;
+                }
+                from = close + 9;
+            }
+            if (encodedCover == null || encodedCover.length() > 4 * 1024 * 1024) return null;
+            byte[] image = android.util.Base64.decode(encodedCover, android.util.Base64.DEFAULT);
+            return encodeDownsampledThumb(image);
+        } catch (Exception ignored) {
             return null;
+        } finally {
+            IoUtils.closeQuietly(zip);
+            IoUtils.closeQuietly(input);
         }
-        IoUtils.closeQuietly(null);
-        IoUtils.closeQuietly(inputStream);
-        return null;
     }
 
     private byte[] readBoundedStream(InputStream inputStream, int i) throws IOException {

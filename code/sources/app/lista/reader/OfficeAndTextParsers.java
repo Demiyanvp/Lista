@@ -82,55 +82,29 @@ public final class OfficeAndTextParsers {
     }
 
     public static String sniffZipFormat(File file) {
-        ZipFile zipFile;
-        ZipFile zipFile2 = null;
+        ZipFile zipFile = null;
         try {
             zipFile = new ZipFile(file);
-        } catch (Exception unused) {
-        } catch (Throwable th) {
-            th = th;
-        }
-        try {
+            boolean hasContainer = false;
+            boolean hasFb2 = false;
+            boolean hasImage = false;
             Enumeration<? extends ZipEntry> entries = zipFile.entries();
-            int i = 0;
-            int i2 = 0;
-            int i3 = 0;
             while (entries.hasMoreElements()) {
-                ZipEntry nextElement = entries.nextElement();
-                if (!nextElement.isDirectory()) {
-                    String lowerCase = nextElement.getName().toLowerCase(Locale.ROOT);
-                    if (lowerCase.equals("meta-inf/container.xml")) {
-                        i++;
-                    } else if (lowerCase.endsWith(".fb2")) {
-                        i2++;
-                    } else if (isImageFileName(lowerCase)) {
-                        i3++;
-                    }
-                }
+                ZipEntry entry = entries.nextElement();
+                if (entry.isDirectory()) continue;
+                String name = entry.getName().toLowerCase(Locale.ROOT);
+                if ("meta-inf/container.xml".equals(name)) hasContainer = true;
+                else if (name.endsWith(".fb2")) hasFb2 = true;
+                else if (isImageFileName(name)) hasImage = true;
             }
-            if (i > 0) {
-                IoUtils.closeQuietly(zipFile);
-                return "epub";
-            }
-            if (i2 > 0) {
-                IoUtils.closeQuietly(zipFile);
-                return "fb2.zip";
-            }
-            if (i3 > 0) {
-                IoUtils.closeQuietly(zipFile);
-                return "cbz";
-            }
+            if (hasContainer) return "epub";
+            if (hasFb2) return "fb2.zip";
+            if (hasImage) return "cbz";
+            return "";
+        } catch (Exception ignored) {
+            return "";
+        } finally {
             IoUtils.closeQuietly(zipFile);
-            return "";
-        } catch (Exception unused2) {
-            zipFile2 = zipFile;
-            IoUtils.closeQuietly(zipFile2);
-            return "";
-        } catch (Throwable th2) {
-            th = th2;
-            zipFile2 = zipFile;
-            IoUtils.closeQuietly(zipFile2);
-            throw th;
         }
     }
 
@@ -419,33 +393,24 @@ public final class OfficeAndTextParsers {
                         } finally {
                         }
                     } catch (IOException e2) {
-                        e = e2;
-                        throw e;
+                        throw e2;
                     } catch (Exception e3) {
-                        e = e3;
-                        exc = e;
-                        throw new IOException("Ошибка чтения DOCX: " + exc.getMessage(), exc);
+                        throw new IOException("Ошибка чтения DOCX: " + e3.getMessage(), e3);
                     }
                 } catch (Exception e4) {
-                    exc = e4;
-                    throw new IOException("Ошибка чтения DOCX: " + exc.getMessage(), exc);
+                    throw new IOException("Ошибка чтения DOCX: " + e4.getMessage(), e4);
                 }
             } catch (Throwable th5) {
-                th = th5;
-                th = th;
-                IoUtils.closeQuietly(zipFile);
-                throw th;
+                IoUtils.closeQuietly(zipFile3);
+                throw new RuntimeException(th5);
             }
         } catch (IOException e5) {
-            e = e5;
+            throw e5;
         } catch (Exception e6) {
-            e = e6;
+            throw new IOException("Ошибка чтения DOCX: " + e6.getMessage(), e6);
         } catch (Throwable th6) {
-            th = th6;
-            zipFile = zipFile3;
-            th = th;
-            IoUtils.closeQuietly(zipFile);
-            throw th;
+            IoUtils.closeQuietly(zipFile3);
+            throw new RuntimeException(th6);
         }
     }
 

@@ -213,7 +213,7 @@ public final class CharsetDetector {
             } else {
                 i3++;
                 if (FREQ_RU_COMMON.indexOf(charAt) >= 0) {
-                    d3 += (33 - r14) * 0.28d;
+                    d3 += (33 - FREQ_RU_COMMON.indexOf(charAt)) * 0.28d;
                 }
                 if (c >= 1040 && c <= 1071) {
                     d3 += 0.6d;
