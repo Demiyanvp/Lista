@@ -302,8 +302,8 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                     File file3 = new File(this.context.getFilesDir(), "silero_v5_6");
                     file = new File(file3, "models");
                     file2 = new File(file3, "data");
-                    boolean z2 = !new File(file, MODELS_MARKER).isFile() ? TYPE_WH_QUESTION : false;
-                    boolean isFile = TYPE_WH_QUESTION ^ new File(file2, DATA_MARKER).isFile();
+                    boolean z2 = !new File(file, MODELS_MARKER).isFile();
+                    boolean isFile = !new File(file2, DATA_MARKER).isFile();
                     if (z2 || isFile) {
                         long j = z2 ? 408944640L : 10485760L;
                         long usableSpace = this.context.getFilesDir().getUsableSpace();
@@ -441,24 +441,24 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
         OnnxTensor onnxTensor7;
         OnnxTensor onnxTensor8;
         OnnxTensor onnxTensor9;
-        OnnxTensor onnxTensor10;
+        AutoCloseable onnxTensor10;
         OnnxTensor onnxTensor11;
-        OnnxTensor onnxTensor12;
-        OnnxTensor onnxTensor13;
+        AutoCloseable onnxTensor12;
+        AutoCloseable onnxTensor13;
         long j;
         OnnxTensor createTensor;
         OnnxTensor createTensor2;
         OnnxTensor onnxTensor14;
         OnnxTensor onnxTensor15;
-        OnnxTensor onnxTensor16;
+        AutoCloseable onnxTensor16;
         float[] fArr;
         String str2;
         String str3;
         OnnxTensor onnxTensor17;
         float[] fArr2;
         int i;
-        OnnxTensor onnxTensor18;
-        OnnxTensor onnxTensor19;
+        AutoCloseable onnxTensor18;
+        AutoCloseable onnxTensor19;
         OnnxTensor onnxTensor20;
         OnnxTensor onnxTensor21;
         short[] sArr;
@@ -493,7 +493,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
         for (int i4 = TYPE_STATEMENT; i4 < size; i4 += TYPE_WH_QUESTION) {
             long intValue = ((Integer) arrayList.get(i4)).intValue();
             jArr[i4] = intValue;
-            zArr[TYPE_STATEMENT][i4] = intValue == 0 ? TYPE_WH_QUESTION : TYPE_STATEMENT;
+            zArr[TYPE_STATEMENT][i4] = intValue == 0;
         }
         long[] jArr2 = {voiceSpec.sid};
         long[] buildSentenceTypeIds = buildSentenceTypeIds(arrayList, normalize);
@@ -549,8 +549,8 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                 onnxTensor8 = null;
                 onnxTensor9 = onnxTensor8;
                 onnxTensor10 = onnxTensor9;
-                OnnxTensor onnxTensor22 = onnxTensor10;
-                OnnxTensor onnxTensor23 = onnxTensor22;
+                AutoCloseable onnxTensor22 = onnxTensor10;
+                AutoCloseable onnxTensor23 = onnxTensor22;
                 onnxTensor11 = onnxTensor23;
                 onnxTensor13 = onnxTensor22;
                 onnxTensor12 = onnxTensor23;
