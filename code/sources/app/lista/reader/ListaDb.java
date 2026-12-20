@@ -853,11 +853,8 @@ public class ListaDb extends SQLiteOpenHelper {
         String format = simpleDateFormat.format(new Date());
         int i = 30;
         try {
-            try {
-                i = Math.max(5, Integer.parseInt(getSetting("dailyGoalMin", "30")));
-            } catch (JSONException unused) {
-            }
-        } catch (Exception unused2) {
+            i = Math.max(5, Integer.parseInt(getSetting("dailyGoalMin", "30")));
+        } catch (Exception ignored) {
         }
         HashMap hashMap = new HashMap();
         HashMap hashMap2 = new HashMap();
@@ -903,12 +900,12 @@ public class ListaDb extends SQLiteOpenHelper {
             String format2 = simpleDateFormat.format(calendar2.getTime());
             JSONObject jSONObject2 = new JSONObject();
             SimpleDateFormat simpleDateFormat2 = simpleDateFormat;
-            jSONObject2.put("dayKey", format2);
+            putJson(jSONObject2, "dayKey", format2);
             int i13 = i3;
-            jSONObject2.put("label", strArr[calendar2.get(7) - DB_VERSION]);
-            jSONObject2.put("seconds", hashMap.containsKey(format2) ? ((Integer) hashMap.get(format2)).intValue() : 0);
-            jSONObject2.put("pages", hashMap2.containsKey(format2) ? ((Integer) hashMap2.get(format2)).intValue() : 0);
-            jSONObject2.put("isToday", i10 == 0);
+            putJson(jSONObject2, "label", strArr[calendar2.get(7) - DB_VERSION]);
+            putJson(jSONObject2, "seconds", hashMap.containsKey(format2) ? ((Integer) hashMap.get(format2)).intValue() : 0);
+            putJson(jSONObject2, "pages", hashMap2.containsKey(format2) ? ((Integer) hashMap2.get(format2)).intValue() : 0);
+            putJson(jSONObject2, "isToday", i10 == 0);
             jSONArray.put(jSONObject2);
             i10--;
             i8 = i11;
@@ -924,32 +921,32 @@ public class ListaDb extends SQLiteOpenHelper {
         while (rawQuery.moveToNext()) {
             try {
                 JSONObject jSONObject3 = new JSONObject();
-                jSONObject3.put("id", rawQuery.getString(0));
-                jSONObject3.put("title", rawQuery.getString(DB_VERSION));
-                jSONObject3.put("author", rawQuery.getString(2));
-                jSONObject3.put("seconds", rawQuery.getInt(3));
-                jSONObject3.put("progress", rawQuery.getDouble(4));
-                jSONObject3.put("status", rawQuery.getString(5));
-                jSONObject3.put("coverColor", rawQuery.getString(6));
+                putJson(jSONObject3, "id", rawQuery.getString(0));
+                putJson(jSONObject3, "title", rawQuery.getString(DB_VERSION));
+                putJson(jSONObject3, "author", rawQuery.getString(2));
+                putJson(jSONObject3, "seconds", rawQuery.getInt(3));
+                putJson(jSONObject3, "progress", rawQuery.getDouble(4));
+                putJson(jSONObject3, "status", rawQuery.getString(5));
+                putJson(jSONObject3, "coverColor", rawQuery.getString(6));
                 jSONArray2.put(jSONObject3);
             } finally {
             }
         }
         rawQuery.close();
-        jSONObject.put("dailyGoalMin", i);
-        jSONObject.put("todaySec", intValue);
-        jSONObject.put("todayPages", intValue2);
-        jSONObject.put("totalSec", i15);
-        jSONObject.put("totalPages", i16);
-        jSONObject.put("streakDays", i14);
-        jSONObject.put("activeDays", hashMap.size());
-        jSONObject.put("totalBooks", scalarInt(readableDatabase, "SELECT COUNT(*) FROM books", null));
-        jSONObject.put("readingBooks", scalarInt(readableDatabase, "SELECT COUNT(*) FROM books WHERE status='reading'", null));
-        jSONObject.put("finishedBooks", scalarInt(readableDatabase, "SELECT COUNT(*) FROM books WHERE status='finished'", null));
-        jSONObject.put("totalQuotes", scalarInt(readableDatabase, "SELECT COUNT(*) FROM highlights", null));
-        jSONObject.put("totalBookmarks", scalarInt(readableDatabase, "SELECT COUNT(*) FROM bookmarks", null));
-        jSONObject.put("week", jSONArray);
-        jSONObject.put("topBooks", jSONArray2);
+        putJson(jSONObject, "dailyGoalMin", i);
+        putJson(jSONObject, "todaySec", intValue);
+        putJson(jSONObject, "todayPages", intValue2);
+        putJson(jSONObject, "totalSec", i15);
+        putJson(jSONObject, "totalPages", i16);
+        putJson(jSONObject, "streakDays", i14);
+        putJson(jSONObject, "activeDays", hashMap.size());
+        putJson(jSONObject, "totalBooks", scalarInt(readableDatabase, "SELECT COUNT(*) FROM books", null));
+        putJson(jSONObject, "readingBooks", scalarInt(readableDatabase, "SELECT COUNT(*) FROM books WHERE status='reading'", null));
+        putJson(jSONObject, "finishedBooks", scalarInt(readableDatabase, "SELECT COUNT(*) FROM books WHERE status='finished'", null));
+        putJson(jSONObject, "totalQuotes", scalarInt(readableDatabase, "SELECT COUNT(*) FROM highlights", null));
+        putJson(jSONObject, "totalBookmarks", scalarInt(readableDatabase, "SELECT COUNT(*) FROM bookmarks", null));
+        putJson(jSONObject, "week", jSONArray);
+        putJson(jSONObject, "topBooks", jSONArray2);
         return jSONObject;
     }
 
@@ -1007,6 +1004,13 @@ public class ListaDb extends SQLiteOpenHelper {
 
     public synchronized void clearDiag() {
         getWritableDatabase().delete("diagnostics", null, null);
+    }
+
+    private static void putJson(JSONObject object, String key, Object value) {
+        try {
+            object.put(key, value);
+        } catch (JSONException ignored) {
+        }
     }
 
     private static String getStr(Cursor cursor, String str) {
