@@ -1076,8 +1076,9 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
             closeQuietly(onnxTensor11);
             closeQuietly(onnxTensor);
             closeQuietly(onnxTensor7);
-            throw th;
+            throw new RuntimeException(th);
         }
+        return new short[0];
     }
 
     private static long[] buildSentenceTypeIds(List<Integer> list, String str) {
@@ -1276,46 +1277,30 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
     /*
         Code decompiled incorrectly, please refer to instructions dump.
     */
-    private static short[] floatsToPcm16(float[] fArr, float f) {
-        float f2;
-        float f3;
-        int round;
-        int length = fArr.length;
-        short[] sArr = new short[length];
-        int min = Math.min(192, length / 8);
-        int min2 = Math.min(384, length / 6);
-        for (int i = TYPE_STATEMENT; i < length; i += TYPE_WH_QUESTION) {
-            float f4 = fArr[i];
-            if (!Float.isFinite(f4)) {
-                f4 = 0.0f;
+    private static short[] floatsToPcm16(float[] samples, float gain) {
+        int length = samples.length;
+        short[] pcm = new short[length];
+        int fadeIn = Math.min(192, length / 8);
+        int fadeOut = Math.min(384, length / 6);
+        for (int i = 0; i < length; i++) {
+            float sample = samples[i];
+            if (!Float.isFinite(sample)) sample = 0.0f;
+            sample *= gain;
+            if (sample > 0.9f || sample < -0.9f) {
+                sample = (float) ((Math.signum(sample) * 0.9d)
+                        + (Math.tanh((Math.abs(sample) - 0.9d) * 4.0d)
+                        * 0.095d * Math.signum(sample)));
             }
-            float f5 = f4 * f;
-            if (f5 > 0.9f || f5 < -0.9f) {
-                f5 = (float) ((Math.signum(f5) * 0.9d) + (Math.tanh((Math.abs(f5) - 0.9d) * 4.0d) * 0.095d * Math.signum(f5)));
+            if (fadeIn > 0 && i < fadeIn) {
+                sample *= i / (float) fadeIn;
+            } else if (fadeOut > 0 && i >= length - fadeOut) {
+                sample *= (length - 1 - i) / (float) fadeOut;
             }
-            if (i < min) {
-                f2 = i;
-                f3 = min;
-            } else {
-                if (i >= length - min2) {
-                    f2 = (length - 1) - i;
-                    f3 = min2;
-                }
-                round = Math.round(f5 * 32767.0f);
-                if (round <= 32767) {
-                    round = 32767;
-                } else if (round < -32768) {
-                    round = -32768;
-                }
-                sArr[i] = (short) round;
-            }
-            f5 *= f2 / f3;
-            round = Math.round(f5 * 32767.0f);
-            if (round <= 32767) {
-            }
-            sArr[i] = (short) round;
+            int value = Math.round(sample * 32767.0f);
+            value = Math.max(-32768, Math.min(32767, value));
+            pcm[i] = (short) value;
         }
-        return sArr;
+        return pcm;
     }
 
     @Override // app.lista.reader.OfflineTtsBackend

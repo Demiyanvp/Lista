@@ -205,10 +205,10 @@ public final class SileroStressEngine {
             int indexOf = str.indexOf(str2);
             while (indexOf >= 0) {
                 boolean z = true;
-                boolean z2 = (indexOf == 0 || !isPhraseBoundaryChar(str.charAt(indexOf + (-1)))) ? UNK_ID : PAD_ID;
+                boolean z2 = indexOf == 0 || !isPhraseBoundaryChar(str.charAt(indexOf - 1));
                 int i2 = indexOf + length2;
                 if (i2 != length && isPhraseBoundaryChar(str.charAt(i2))) {
-                    z = PAD_ID;
+                    z = false;
                 }
                 if (z2 && z) {
                     return phraseRule.pred;
@@ -271,7 +271,7 @@ public final class SileroStressEngine {
         int size = arrayList.size();
         int[] iArr = new int[size];
         for (int i2 = PAD_ID; i2 < size; i2 += UNK_ID) {
-            iArr[i2] = arrayList.get(i2).intValue();
+            iArr[i2] = ((Integer) arrayList.get(i2)).intValue();
         }
         return iArr;
     }
@@ -398,16 +398,16 @@ public final class SileroStressEngine {
                 String stripNonCyrillicLower = stripNonCyrillicLower(str2);
                 arrayList5.add(str2);
                 arrayList6.add(stripNonCyrillicLower);
-                arrayList7.add(Boolean.valueOf(stripNonCyrillicLower.isEmpty() ^ UNK_ID));
+                    arrayList7.add(Boolean.valueOf(!stripNonCyrillicLower.isEmpty()));
             } else {
                 int i6 = PAD_ID;
                 while (i6 < split.length) {
                     String str3 = i6 < split.length - UNK_ID ? split[i6] + "-" : split[i6];
-                    boolean z = (i6 < split.length - UNK_ID || !"то".equals(split[i6])) ? UNK_ID : false;
+                    boolean z = i6 < split.length - UNK_ID || !"то".equals(split[i6]);
                     String stripNonCyrillicLower2 = stripNonCyrillicLower(str3);
                     arrayList5.add(str3);
                     arrayList6.add(stripNonCyrillicLower2);
-                    arrayList7.add(Boolean.valueOf((stripNonCyrillicLower2.isEmpty() || !z) ? false : UNK_ID));
+                    arrayList7.add(Boolean.valueOf(!stripNonCyrillicLower2.isEmpty() && z));
                     i6 += UNK_ID;
                 }
             }

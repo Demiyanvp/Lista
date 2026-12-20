@@ -57,7 +57,7 @@ abstract class StringConfigProviderOptions extends OrtProviderOptions {
     }
 
     @Override // ai.onnxruntime.OrtProviderOptions
-    protected void applyToNative() throws OrtException {
+    public void applyToNative() throws OrtException {
         if (this.options.isEmpty()) {
             return;
         }
