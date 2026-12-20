@@ -292,8 +292,7 @@ public class BookStorage {
                             if (openInputStream != null) {
                                 try {
                                     openInputStream.close();
-                                } catch (Throwable th2) {
-                                    th.addSuppressed(th2);
+                                } catch (Throwable ignored) {
                                 }
                             }
                         }
@@ -559,122 +558,44 @@ public class BookStorage {
         Code decompiled incorrectly, please refer to instructions dump.
     */
     private byte[] renderPdfFirstPageThumb(Uri uri) {
-        ParcelFileDescriptor parcelFileDescriptor;
-        PdfRenderer pdfRenderer;
-        Bitmap bitmap;
-        Object obj;
         synchronized (this.scanPdfLock) {
+            ParcelFileDescriptor descriptor = null;
+            PdfRenderer renderer = null;
+            PdfRenderer.Page page = null;
+            Bitmap bitmap = null;
             try {
-                parcelFileDescriptor = this.context.getContentResolver().openFileDescriptor(uri, "r");
-                if (parcelFileDescriptor == null) {
-                    IoUtils.closeQuietly(parcelFileDescriptor);
-                    return null;
+                descriptor = this.context.getContentResolver().openFileDescriptor(uri, "r");
+                if (descriptor == null) return null;
+                renderer = new PdfRenderer(descriptor);
+                if (renderer.getPageCount() <= 0) return null;
+                page = renderer.openPage(0);
+                int pageWidth = Math.max(1, page.getWidth());
+                int pageHeight = Math.max(1, page.getHeight());
+                float scale = Math.min(SCAN_THUMB_WIDTH / (float) pageWidth,
+                        SCAN_THUMB_MAX_H / (float) pageHeight);
+                int width = Math.max(1, Math.round(pageWidth * scale));
+                int height = Math.max(1, Math.round(pageHeight * scale));
+                bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                new Canvas(bitmap).drawColor(0xFFFFFFFF);
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 74, output);
+                return output.toByteArray();
+            } catch (Exception ignored) {
+                return null;
+            } finally {
+                if (page != null) {
+                    try { page.close(); } catch (Exception ignored) { }
                 }
-                try {
-                    pdfRenderer = new PdfRenderer(parcelFileDescriptor);
-                    try {
-                        if (pdfRenderer.getPageCount() <= 0) {
-                            try {
-                                pdfRenderer.close();
-                            } catch (Exception unused) {
-                            }
-                            IoUtils.closeQuietly(parcelFileDescriptor);
-                            return null;
-                        }
-                        PdfRenderer.Page openPage = pdfRenderer.openPage(0);
-                        try {
-                            int max = Math.max(1, openPage.getWidth());
-                            int max2 = Math.max(1, openPage.getHeight());
-                            int i = SCAN_THUMB_WIDTH;
-                            float f = max2;
-                            float f2 = max;
-                            int max3 = Math.max(1, Math.round((SCAN_THUMB_WIDTH * f) / f2));
-                            if (max3 > SCAN_THUMB_MAX_H) {
-                                i = Math.max(1, Math.round((SCAN_THUMB_MAX_H * f2) / f));
-                                max3 = SCAN_THUMB_MAX_H;
-                            }
-                            bitmap = Bitmap.createBitmap(i, max3, Bitmap.Config.ARGB_8888);
-                            try {
-                                new Canvas(bitmap).drawColor(-1);
-                                openPage.render(bitmap, null, null, 1);
-                                ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-                                bitmap.compress(Bitmap.CompressFormat.JPEG, 74, byteArrayOutputStream);
-                                byte[] byteArray = byteArrayOutputStream.toByteArray();
-                                try {
-                                    openPage.close();
-                                    if (bitmap != 0) {
-                                        bitmap.recycle();
-                                    }
-                                    try {
-                                        pdfRenderer.close();
-                                    } catch (Exception unused2) {
-                                    }
-                                    IoUtils.closeQuietly(parcelFileDescriptor);
-                                    return byteArray;
-                                } catch (Throwable unused3) {
-                                    if (bitmap != 0) {
-                                    }
-                                    if (pdfRenderer != null) {
-                                    }
-                                    IoUtils.closeQuietly(parcelFileDescriptor);
-                                    return null;
-                                }
-                            } catch (Throwable th) {
-                                obj = bitmap;
-                                th = th;
-                                try {
-                                    openPage.close();
-                                    throw th;
-                                } catch (Throwable unused4) {
-                                    bitmap = obj;
-                                    if (bitmap != 0) {
-                                    }
-                                    if (pdfRenderer != null) {
-                                    }
-                                    IoUtils.closeQuietly(parcelFileDescriptor);
-                                    return null;
-                                }
-                            }
-                        } catch (Throwable th2) {
-                            th = th2;
-                            obj = null;
-                        }
-                    } catch (Throwable unused5) {
-                        bitmap = 0;
-                    }
-                } catch (Throwable unused6) {
-                    pdfRenderer = null;
-                    bitmap = pdfRenderer;
-                    if (bitmap != 0) {
-                        bitmap.recycle();
-                    }
-                    if (pdfRenderer != null) {
-                        try {
-                            pdfRenderer.close();
-                        } catch (Exception unused7) {
-                        }
-                    }
-                    IoUtils.closeQuietly(parcelFileDescriptor);
-                    return null;
+                if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+                if (renderer != null) {
+                    try { renderer.close(); } catch (Exception ignored) { }
                 }
-            } catch (Throwable unused8) {
-                parcelFileDescriptor = null;
-                pdfRenderer = null;
+                IoUtils.closeQuietly(descriptor);
             }
         }
     }
 
-    /* JADX WARN: Code restructure failed: missing block: B:102:0x00bf, code lost:
-    
-        if (r4 == null) goto L63;
-     */
-    /* JADX WARN: Code restructure failed: missing block: B:103:0x00c1, code lost:
-    
-        r0 = encodeDownsampledThumb(r4);
-     */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-    */
     private byte[] renderZipCoverThumb(Uri uri, boolean z) {
         InputStream inputStream;
         ZipInputStream zipInputStream;

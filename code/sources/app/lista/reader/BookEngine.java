@@ -314,72 +314,29 @@ public class BookEngine {
                             contentValues2.put(str16, i4 != 0 ? str3 : "link");
                             contentValues2.put(str5, str15);
                             try {
-                                try {
-                                    ImportOutcome importOutcome4 = importOutcome2;
-                                    if (!importOutcome && !"file".equals(uri.getScheme())) {
-                                        uri2 = str4;
-                                        contentValues2.put(str6, uri2);
-                                        contentValues2.put("source_folder", str != null ? str4 : str);
-                                        contentValues2.put("cover_path", str13);
-                                        contentValues2.put("cover_color", IoUtils.pickCoverColor(str10 + str18));
-                                        contentValues2.put("total_units", Integer.valueOf(unitCount));
-                                        contentValues2.put("char_count", Integer.valueOf(i3));
-                                        contentValues2.put("markdown_enabled", Integer.valueOf(!str8.equals(detectFormat) ? 1 : 0));
-                                        contentValues2.put("status", "unread");
-                                        contentValues2.put("added_at", Long.valueOf(System.currentTimeMillis()));
-                                        this.db.upsertBook(contentValues2);
-                                        ListaDb listaDb = this.db;
-                                        StringBuilder sb = new StringBuilder();
-                                        sb.append("fmt=");
-                                        sb.append(detectFormat);
-                                        sb.append(" mode=");
-                                        sb.append(i4 == 0 ? str3 : "link");
-                                        listaDb.logDiag("info", "book_imported", sb.toString());
-                                        importOutcome4.bookId = uuid;
-                                        importOutcome4.title = str10;
-                                        if (file.exists()) {
-                                            file.delete();
-                                        }
-                                        return importOutcome4;
-                                    }
-                                    importOutcome4.bookId = uuid;
-                                    importOutcome4.title = str10;
-                                    if (file.exists()) {
-                                    }
-                                    return importOutcome4;
-                                } catch (Throwable th2) {
-                                    importFailure = th2;
-                                    if (file.exists()) {
-                                        file.delete();
-                                    }
-                                    throw new RuntimeException(th2);
-                                }
+                                ImportOutcome imported = importOutcome2;
+                                boolean keepLink = !"file".equals(uri.getScheme()) && importOutcome;
+                                contentValues2.put("source_uri", keepLink ? uri.toString() : "");
+                                contentValues2.put("source_folder", str == null ? "" : str);
+                                contentValues2.put("cover_path", str13);
+                                contentValues2.put("cover_color", IoUtils.pickCoverColor(str10 + str18));
+                                contentValues2.put("total_units", Integer.valueOf(unitCount));
+                                contentValues2.put("char_count", Integer.valueOf(i3));
+                                contentValues2.put("markdown_enabled", Integer.valueOf("md".equals(detectFormat) ? 1 : 0));
+                                contentValues2.put("status", "unread");
+                                contentValues2.put("added_at", Long.valueOf(System.currentTimeMillis()));
                                 this.db.upsertBook(contentValues2);
-                                ListaDb listaDb2 = this.db;
-                                StringBuilder sb2 = new StringBuilder();
-                                sb2.append("fmt=");
-                                sb2.append(detectFormat);
-                                sb2.append(" mode=");
-                                sb2.append(i4 == 0 ? str3 : "link");
-                                listaDb2.logDiag("info", "book_imported", sb2.toString());
-                                ImportOutcome importOutcome42 = importOutcome2;
-                            } catch (Throwable th3) {
-                                importFailure = th3;
-                                throw new RuntimeException(th3);
+                                this.db.logDiag("info", "book_imported", "fmt=" + detectFormat
+                                        + " mode=" + (i4 != 0 ? str3 : "link"));
+                                imported.bookId = uuid;
+                                imported.title = str10;
+                                if (file.exists()) file.delete();
+                                return imported;
+                            } catch (Throwable failure) {
+                                importFailure = failure;
+                                if (file.exists()) file.delete();
+                                throw new RuntimeException(failure);
                             }
-                            uri2 = uri.toString();
-                            contentValues2.put(str6, uri2);
-                            contentValues2.put("source_folder", str != null ? str4 : str);
-                            contentValues2.put("cover_path", str13);
-                            contentValues2.put("cover_color", IoUtils.pickCoverColor(str10 + str18));
-                            contentValues2.put("total_units", Integer.valueOf(unitCount));
-                            contentValues2.put("char_count", Integer.valueOf(i3));
-                            contentValues2.put("markdown_enabled", Integer.valueOf(!str8.equals(detectFormat) ? 1 : 0));
-                            contentValues2.put("status", "unread");
-                            contentValues2.put("added_at", Long.valueOf(System.currentTimeMillis()));
-                        } catch (Throwable th4) {
-                            importFailure = th4;
-                        }
                     } catch (Throwable th5) {
                         importFailure = th5;
                         throw new RuntimeException(th5);
