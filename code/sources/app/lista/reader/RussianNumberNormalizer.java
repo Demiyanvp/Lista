@@ -600,52 +600,31 @@ public final class RussianNumberNormalizer {
     /*
         Code decompiled incorrectly, please refer to instructions dump.
     */
-    private static String expandIntegers(String str) {
-        String numberToWords;
-        Matcher matcher = INT_WITH_NEXT_RE.matcher(str);
+    private static String expandIntegers(String text) {
+        Matcher matcher = INT_WITH_NEXT_RE.matcher(text);
         if (!matcher.find()) {
-            return str;
+            return text;
         }
-        StringBuffer stringBuffer = new StringBuffer(str.length() + 24);
+        StringBuffer result = new StringBuffer(text.length() + 24);
         do {
-            int i = 1;
-            String group = matcher.group(1);
-            String group2 = matcher.group(2);
-            String group3 = matcher.group(3);
-            if (group3 != null) {
-                String lowerCase = group3.toLowerCase(RU);
-                if (!FEM_NOUNS.contains(lowerCase)) {
-                    if (NEUT_NOUNS.contains(lowerCase)) {
-                        i = 2;
-                    }
+            String digits = matcher.group(1);
+            String spacing = matcher.group(2);
+            String noun = matcher.group(3);
+            int gender = 1;
+            if (noun != null) {
+                String lowerNoun = noun.toLowerCase(RU);
+                if (!FEM_NOUNS.contains(lowerNoun) && NEUT_NOUNS.contains(lowerNoun)) {
+                    gender = 2;
                 }
-                if (group.length() <= 12) {
-                    StringBuilder sb = new StringBuilder();
-                    for (int i2 = 0; i2 < group.length(); i2++) {
-                        if (i2 > 0) {
-                            sb.append(' ');
-                        }
-                        sb.append(numberToWords(group.charAt(i2) - '0', 0));
-                    }
-                    numberToWords = sb.toString();
-                } else {
-                    numberToWords = numberToWords(safeParseLong(group), i);
-                }
-                if (group2 != null && group3 != null) {
-                    numberToWords = numberToWords + group2 + group3;
-                }
-                matcher.appendReplacement(stringBuffer, Matcher.quoteReplacement(numberToWords));
             }
-            i = 0;
-            if (group.length() <= 12) {
+            String words = numberToWords(safeParseLong(digits), gender);
+            if (noun != null && spacing != null) {
+                words += spacing + noun;
             }
-            if (group2 != null) {
-                numberToWords = numberToWords + group2 + group3;
-            }
-            matcher.appendReplacement(stringBuffer, Matcher.quoteReplacement(numberToWords));
+            matcher.appendReplacement(result, Matcher.quoteReplacement(words));
         } while (matcher.find());
-        matcher.appendTail(stringBuffer);
-        return stringBuffer.toString();
+        matcher.appendTail(result);
+        return result.toString();
     }
 
     public static String numberToWords(long j, int i) {
