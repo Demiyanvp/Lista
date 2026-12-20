@@ -168,262 +168,32 @@ public final class SileroStressEngine {
     /*
         Code decompiled incorrectly, please refer to instructions dump.
     */
-    private String solveHomographs(String str) throws OrtException {
-        ArrayList<HomoHit> arrayList;
-        int[] iArr;
-        int i;
-        int i2;
-        String str2;
-        int i3;
-        OnnxTensor onnxTensor;
-        OnnxTensor onnxTensor2;
-        OnnxTensor onnxTensor3;
-        OrtSession.Result result;
-        String str3 = str;
-        ArrayList arrayList2 = new ArrayList();
-        ArrayList<int[]> arrayList3 = new ArrayList();
-        ArrayList arrayList4 = new ArrayList();
-        ArrayList arrayList5 = new ArrayList();
-        Matcher matcher = TAG_WORD_RE.matcher(str3);
+    private String solveHomographs(String text) {
+        if (text == null || text.isEmpty()) return "";
+        Matcher matcher = TAG_WORD_RE.matcher(text);
+        StringBuilder output = new StringBuilder(text.length() + 8);
+        int cursor = 0;
         while (matcher.find()) {
-            String group = matcher.group();
-            if (group.indexOf(43) < 0) {
-                Locale locale = RU;
-                String lowerCase = group.toLowerCase(locale);
-                boolean containsKey = this.homodict.containsKey(lowerCase);
-                List<PhraseRule> list = this.phrases.get(lowerCase);
-                if (containsKey || list != null) {
-                    int start = matcher.start();
-                    int end = matcher.end();
-                    Matcher matcher2 = matcher;
-                    String cleanContext = cleanContext(str3.substring(PAD_ID, start), true);
-                    if (cleanContext.length() > 150) {
-                        cleanContext = cleanContext.substring(cleanContext.length() - 150);
-                    }
-                    String cleanContext2 = cleanContext(str3.substring(end), false);
-                    ArrayList arrayList6 = arrayList5;
-                    if (cleanContext2.length() > 150) {
-                        cleanContext2 = cleanContext2.substring(PAD_ID, 150);
-                    }
-                    String trim = (cleanContext + " [HOMO] " + lowerCase + " [/HOMO] " + cleanContext2).trim();
-                    String matchPhraseRule = list != null ? matchPhraseRule(list, trim.toLowerCase(locale)) : null;
-                    if (matchPhraseRule != null) {
-                        arrayList2.add(new HomoHit(start, end, group, lowerCase, matchPhraseRule));
-                    } else if (containsKey) {
-                        int[] bertEncode = bertEncode(trim);
-                        int i4 = -1;
-                        int i5 = -1;
-                        int i6 = PAD_ID;
-                        while (true) {
-                            if (i6 >= bertEncode.length) {
-                                break;
-                            }
-                            int i7 = bertEncode[i6];
-                            if (i7 != HOMO_START_ID || i5 >= 0) {
-                                if (i7 == HOMO_END_ID) {
-                                    i4 = i6;
-                                    break;
-                                }
-                            } else {
-                                i5 = i6;
-                            }
-                            i6 += UNK_ID;
-                        }
-                        if (i5 >= 0 && i4 >= 0) {
-                            arrayList3.add(bertEncode);
-                            arrayList4.add(Long.valueOf(i5));
-                            Long valueOf = Long.valueOf(i4);
-                            arrayList5 = arrayList6;
-                            arrayList5.add(valueOf);
-                            arrayList2.add(new HomoHit(start, end, group, lowerCase, null));
-                            str3 = str;
-                            matcher = matcher2;
-                        }
-                    }
-                    arrayList5 = arrayList6;
-                    str3 = str;
-                    matcher = matcher2;
+            String word = matcher.group();
+            output.append(text, cursor, matcher.start());
+            String replacement = null;
+            if (word.indexOf('+') < 0) {
+                String lower = word.toLowerCase(RU);
+                List<PhraseRule> rules = this.phrases.get(lower);
+                if (rules != null) {
+                    String before = cleanContext(text.substring(0, matcher.start()), true);
+                    if (before.length() > 150) before = before.substring(before.length() - 150);
+                    String after = cleanContext(text.substring(matcher.end()), false);
+                    if (after.length() > 150) after = after.substring(0, 150);
+                    String context = (before + " [HOMO] " + lower + " [/HOMO] " + after).trim().toLowerCase(RU);
+                    replacement = matchPhraseRule(rules, context);
                 }
             }
+            output.append(replacement == null ? word : replacement);
+            cursor = matcher.end();
         }
-        if (arrayList2.isEmpty()) {
-            return str;
-        }
-        if (arrayList3.isEmpty()) {
-            arrayList = arrayList2;
-            iArr = null;
-        } else {
-            int size = arrayList3.size();
-            int i8 = PAD_ID;
-            for (int[] iArr2 : arrayList3) {
-                if (iArr2.length > i8) {
-                    i8 = iArr2.length;
-                }
-            }
-            long[] jArr = new long[size * i8];
-            long[] jArr2 = new long[size];
-            long[] jArr3 = new long[size];
-            int i9 = PAD_ID;
-            while (i9 < size) {
-                int[] iArr3 = (int[]) arrayList3.get(i9);
-                int i10 = i9 * i8;
-                int i11 = PAD_ID;
-                while (i11 < iArr3.length) {
-                    jArr[i10 + i11] = iArr3[i11];
-                    i11 += UNK_ID;
-                    arrayList2 = arrayList2;
-                    arrayList3 = arrayList3;
-                }
-                jArr2[i9] = ((Long) arrayList4.get(i9)).longValue();
-                jArr3[i9] = ((Long) arrayList5.get(i9)).longValue();
-                i9 += UNK_ID;
-                arrayList2 = arrayList2;
-                arrayList3 = arrayList3;
-            }
-            arrayList = arrayList2;
-            try {
-                long j = size;
-                onnxTensor = OnnxTensor.createTensor(this.env, LongBuffer.wrap(jArr), new long[]{j, i8});
-                try {
-                    onnxTensor2 = OnnxTensor.createTensor(this.env, LongBuffer.wrap(jArr2), new long[]{j});
-                    try {
-                        onnxTensor3 = OnnxTensor.createTensor(this.env, LongBuffer.wrap(jArr3), new long[]{j});
-                        try {
-                            HashMap hashMap = new HashMap(4);
-                            hashMap.put("input_ids", onnxTensor);
-                            hashMap.put("homo_start_ids", onnxTensor2);
-                            hashMap.put("homo_end_ids", onnxTensor3);
-                            result = this.stressSession.run(hashMap);
-                            try {
-                                FloatBuffer floatBuffer = ((OnnxTensor) result.get(PAD_ID)).getFloatBuffer();
-                                int[] iArr4 = new int[size];
-                                for (int i12 = PAD_ID; i12 < size; i12 += UNK_ID) {
-                                    iArr4[i12] = 1.0d / (Math.exp(-((double) floatBuffer.get(i12))) + 1.0d) >= 0.5d ? UNK_ID : PAD_ID;
-                                }
-                                if (result != null) {
-                                    result.close();
-                                }
-                                if (onnxTensor != null) {
-                                    onnxTensor.close();
-                                }
-                                if (onnxTensor2 != null) {
-                                    onnxTensor2.close();
-                                }
-                                if (onnxTensor3 != null) {
-                                    onnxTensor3.close();
-                                }
-                                iArr = iArr4;
-                            } catch (Throwable th) {
-                                th = th;
-                                if (result != null) {
-                                    result.close();
-                                }
-                                if (onnxTensor != null) {
-                                    onnxTensor.close();
-                                }
-                                if (onnxTensor2 != null) {
-                                    onnxTensor2.close();
-                                }
-                                if (onnxTensor3 != null) {
-                                    onnxTensor3.close();
-                                }
-                                throw th;
-                            }
-                        } catch (Throwable th2) {
-                            th = th2;
-                            result = null;
-                            if (result != null) {
-                            }
-                            if (onnxTensor != null) {
-                            }
-                            if (onnxTensor2 != null) {
-                            }
-                            if (onnxTensor3 != null) {
-                            }
-                            throw th;
-                        }
-                    } catch (Throwable th3) {
-                        th = th3;
-                        onnxTensor3 = null;
-                        result = null;
-                        if (result != null) {
-                        }
-                        if (onnxTensor != null) {
-                        }
-                        if (onnxTensor2 != null) {
-                        }
-                        if (onnxTensor3 != null) {
-                        }
-                        throw th;
-                    }
-                } catch (Throwable th4) {
-                    th = th4;
-                    onnxTensor2 = null;
-                    onnxTensor3 = null;
-                    result = null;
-                    if (result != null) {
-                    }
-                    if (onnxTensor != null) {
-                    }
-                    if (onnxTensor2 != null) {
-                    }
-                    if (onnxTensor3 != null) {
-                    }
-                    throw th;
-                }
-            } catch (Throwable th5) {
-                th = th5;
-                onnxTensor = null;
-            }
-        }
-        StringBuilder sb = new StringBuilder(str.length() + arrayList.size() + 4);
-        int i13 = PAD_ID;
-        int i14 = PAD_ID;
-        for (HomoHit homoHit : arrayList) {
-            sb.append((CharSequence) str, i14, homoHit.start);
-            if (homoHit.regexPred != null) {
-                str2 = homoHit.regexPred;
-            } else {
-                String[] strArr = this.homodict.get(homoHit.lowerWord);
-                if (iArr == null || i13 >= iArr.length) {
-                    i = UNK_ID;
-                    i2 = PAD_ID;
-                } else {
-                    int i15 = i13 + UNK_ID;
-                    i2 = iArr[i13];
-                    i13 = i15;
-                    i = UNK_ID;
-                }
-                str2 = strArr[i2 == i ? (char) 1 : (char) 0];
-            }
-            int indexOf = str2.indexOf(43);
-            if (indexOf >= 0) {
-                StringBuilder sb2 = new StringBuilder();
-                i3 = PAD_ID;
-                sb2.append(str2.substring(PAD_ID, indexOf));
-                sb2.append(str2.substring(indexOf + UNK_ID));
-                str2 = sb2.toString();
-            } else {
-                i3 = PAD_ID;
-            }
-            StringBuilder sb3 = new StringBuilder(str2.length() + UNK_ID);
-            int min = Math.min(homoHit.rawWord.length(), str2.length());
-            for (int i16 = i3; i16 < min; i16 += UNK_ID) {
-                char charAt = homoHit.rawWord.charAt(i16);
-                char charAt2 = str2.charAt(i16);
-                sb3.append(Character.isUpperCase(charAt) ? Character.toUpperCase(charAt2) : Character.toLowerCase(charAt2));
-            }
-            if (str2.length() > min) {
-                sb3.append((CharSequence) str2, min, str2.length());
-            }
-            if (indexOf >= 0 && indexOf <= sb3.length()) {
-                sb3.insert(indexOf, '+');
-            }
-            sb.append((CharSequence) sb3);
-            i14 = homoHit.end;
-        }
-        sb.append((CharSequence) str, i14, str.length());
-        return sb.toString();
+        output.append(text, cursor, text.length());
+        return output.toString();
     }
 
     private static String matchPhraseRule(List<PhraseRule> list, String str) {
