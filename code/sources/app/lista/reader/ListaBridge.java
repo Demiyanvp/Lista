@@ -34,27 +34,19 @@ public class ListaBridge {
     }
 
     @JavascriptInterface
-    public void callAsync(final String str, final String str2, final String str3) {
-        this.executor.execute(new Runnable() { // from class: app.lista.reader.ListaBridge.1
-            @Override // java.lang.Runnable
+    public void callAsync(final String callbackId, final String action, final String argsJson) {
+        this.executor.execute(new Runnable() {
+            @Override
             public void run() {
-                String errJson;
-                String str4;
-                JSONObject jSONObject;
+                String response;
                 try {
-                    str4 = str3;
-                } catch (Throwable th) {
-                    ListaBridge.this.db.logDiag("error", "bridge_" + str2, th.getClass().getSimpleName());
-                    errJson = IoUtils.errJson(th.getMessage() != null ? th.getMessage() : "Ошибка выполнения");
+                    JSONObject args = argsJson == null || argsJson.isEmpty() ? new JSONObject() : new JSONObject(argsJson);
+                    response = IoUtils.okJson(ListaBridge.this.dispatch(action, args));
+                } catch (Throwable error) {
+                    ListaBridge.this.db.logDiag("error", "bridge_" + action, error.getClass().getSimpleName());
+                    response = IoUtils.errJson(error.getMessage() != null ? error.getMessage() : "Ошибка выполнения");
                 }
-                if (str4 != null && !str4.isEmpty()) {
-                    jSONObject = new JSONObject(str3);
-                    errJson = IoUtils.okJson(ListaBridge.this.dispatch(str2, jSONObject));
-                    ListaBridge.this.activity.evalJs("window.ListaApp && window.ListaApp.onBridgeReply(" + IoUtils.safeJsonString(str) + ", " + errJson + ");");
-                }
-                jSONObject = new JSONObject();
-                errJson = IoUtils.okJson(ListaBridge.this.dispatch(str2, jSONObject));
-                ListaBridge.this.activity.evalJs("window.ListaApp && window.ListaApp.onBridgeReply(" + IoUtils.safeJsonString(str) + ", " + errJson + ");");
+                ListaBridge.this.activity.evalJs("window.ListaApp && window.ListaApp.onBridgeReply(" + IoUtils.safeJsonString(callbackId) + ", " + response + ");");
             }
         });
     }
@@ -632,28 +624,21 @@ public class ListaBridge {
         Code decompiled incorrectly, please refer to instructions dump.
     */
     private JSONObject buildDeviceInfo() throws Exception {
-        String str;
-        String str2 = "1.6.0";
-        JSONObject jSONObject = new JSONObject();
+        String version = "1.6.0";
         try {
-            str = this.activity.getPackageManager().getPackageInfo(this.activity.getPackageName(), 0).versionName;
-            if (str != null) {
+            String packageVersion = this.activity.getPackageManager().getPackageInfo(this.activity.getPackageName(), 0).versionName;
+            if (packageVersion != null && !packageVersion.isEmpty()) {
+                version = packageVersion;
             }
-        } catch (Exception unused) {
+        } catch (Exception ignored) {
         }
-        jSONObject.put("appVersion", str2);
-        jSONObject.put("packageName", this.activity.getPackageName());
-        jSONObject.put("model", Build.MANUFACTURER + " " + Build.MODEL);
-        jSONObject.put("androidVersion", Build.VERSION.RELEASE);
-        jSONObject.put("sdkInt", Build.VERSION.SDK_INT);
-        return jSONObject;
-        str2 = str;
-        jSONObject.put("appVersion", str2);
-        jSONObject.put("packageName", this.activity.getPackageName());
-        jSONObject.put("model", Build.MANUFACTURER + " " + Build.MODEL);
-        jSONObject.put("androidVersion", Build.VERSION.RELEASE);
-        jSONObject.put("sdkInt", Build.VERSION.SDK_INT);
-        return jSONObject;
+        JSONObject info = new JSONObject();
+        info.put("appVersion", version);
+        info.put("packageName", this.activity.getPackageName());
+        info.put("model", Build.MANUFACTURER + " " + Build.MODEL);
+        info.put("androidVersion", Build.VERSION.RELEASE);
+        info.put("sdkInt", Build.VERSION.SDK_INT);
+        return info;
     }
 
     @JavascriptInterface
