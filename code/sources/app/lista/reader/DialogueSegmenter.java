@@ -486,12 +486,12 @@ public final class DialogueSegmenter {
         boolean z;
         String detectSelfGenderInSpeech;
         String detectAddresseeGenderInSpeech;
-        String str3;
+        String str3 = null;
         int i;
         boolean z2;
         String trim;
-        String str4;
-        boolean z3;
+        String str4 = null;
+        boolean z3 = false;
         String str5 = this.pendingIntroGender;
         boolean z4 = this.keepPreviousSpeaker;
         String str6 = null;
@@ -1505,6 +1505,7 @@ public final class DialogueSegmenter {
                         i5--;
                     }
                 }
+                break;
             }
             if (i3 == 0 && i4 == 0) {
                 return null;

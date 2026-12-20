@@ -101,6 +101,7 @@ public class BookEngine {
         String str20;
         BookStorage.UriMeta uriMeta;
         ImportOutcome importOutcome3 = new ImportOutcome();
+        importErrorOutcome = importOutcome3;
         try {
             queryUriMeta = this.storage.queryUriMeta(uri);
             detectFormat = IoUtils.detectFormat(queryUriMeta.fileName, queryUriMeta.mimeType);

@@ -455,7 +455,7 @@ public class ListaDb extends SQLiteOpenHelper {
             contentValues.put("color", str3);
         }
         try {
-            return getWritableDatabase().update("collections", contentValues, "id=?", new String[]{str}) > 0 ? DB_VERSION : false;
+            return getWritableDatabase().update("collections", contentValues, "id=?", new String[]{str}) > 0;
         } catch (Exception unused) {
             return false;
         }
@@ -666,110 +666,42 @@ public class ListaDb extends SQLiteOpenHelper {
     /*
         Code decompiled incorrectly, please refer to instructions dump.
     */
-    public synchronized JSONObject saveHighlight(String str, String str2, int i, String str3, String str4, String str5, String str6, String str7, String str8, double d, long j) {
-        String str9;
-        String str10;
-        JSONObject jSONObject;
-        if (str != null) {
-            if (!str.isEmpty()) {
-                str9 = str;
-                long currentTimeMillis = j <= 0 ? j : System.currentTimeMillis();
-                ContentValues contentValues = new ContentValues();
-                contentValues.put("id", str9);
-                contentValues.put("book_id", str2);
-                contentValues.put("unit_index", Integer.valueOf(i));
-                contentValues.put("unit_title", str3 != null ? "" : str3);
-                contentValues.put("quote", str4 != null ? "" : str4.trim());
-                contentValues.put("context_prefix", str5 != null ? "" : str5);
-                contentValues.put("context_suffix", str6 != null ? "" : str6);
-                contentValues.put("note", str7 != null ? "" : str7.trim());
-                if (str8 != null && !str8.isEmpty()) {
-                    str10 = str8;
-                    contentValues.put("color", str10);
-                    contentValues.put("overall_progress", Double.valueOf(d));
-                    contentValues.put("created_at", Long.valueOf(currentTimeMillis));
-                    getWritableDatabase().insertWithOnConflict("highlights", null, contentValues, 5);
-                    jSONObject = new JSONObject();
-                    jSONObject.put("id", str9);
-                    jSONObject.put("bookId", str2);
-                    jSONObject.put("unitIndex", i);
-                    jSONObject.put("unitTitle", contentValues.getAsString("unit_title"));
-                    jSONObject.put("quote", contentValues.getAsString("quote"));
-                    jSONObject.put("contextPrefix", contentValues.getAsString("context_prefix"));
-                    jSONObject.put("contextSuffix", contentValues.getAsString("context_suffix"));
-                    jSONObject.put("note", contentValues.getAsString("note"));
-                    jSONObject.put("color", contentValues.getAsString("color"));
-                    jSONObject.put("overallProgress", d);
-                    jSONObject.put("createdAt", currentTimeMillis);
-                }
-                str10 = "sage";
-                contentValues.put("color", str10);
-                contentValues.put("overall_progress", Double.valueOf(d));
-                contentValues.put("created_at", Long.valueOf(currentTimeMillis));
-                getWritableDatabase().insertWithOnConflict("highlights", null, contentValues, 5);
-                jSONObject = new JSONObject();
-                jSONObject.put("id", str9);
-                jSONObject.put("bookId", str2);
-                jSONObject.put("unitIndex", i);
-                jSONObject.put("unitTitle", contentValues.getAsString("unit_title"));
-                jSONObject.put("quote", contentValues.getAsString("quote"));
-                jSONObject.put("contextPrefix", contentValues.getAsString("context_prefix"));
-                jSONObject.put("contextSuffix", contentValues.getAsString("context_suffix"));
-                jSONObject.put("note", contentValues.getAsString("note"));
-                jSONObject.put("color", contentValues.getAsString("color"));
-                jSONObject.put("overallProgress", d);
-                jSONObject.put("createdAt", currentTimeMillis);
-            }
+    public synchronized JSONObject saveHighlight(String id, String bookId, int unitIndex,
+            String unitTitle, String quote, String contextPrefix, String contextSuffix,
+            String note, String color, double overallProgress, long createdAt) {
+        String highlightId = id == null || id.trim().isEmpty() ? IoUtils.uuid() : id;
+        long timestamp = createdAt > 0 ? createdAt : System.currentTimeMillis();
+        String safeColor = color == null || color.trim().isEmpty() ? "sage" : color;
+        ContentValues values = new ContentValues();
+        values.put("id", highlightId);
+        values.put("book_id", bookId);
+        values.put("unit_index", unitIndex);
+        values.put("unit_title", unitTitle == null ? "" : unitTitle);
+        values.put("quote", quote == null ? "" : quote.trim());
+        values.put("context_prefix", contextPrefix == null ? "" : contextPrefix);
+        values.put("context_suffix", contextSuffix == null ? "" : contextSuffix);
+        values.put("note", note == null ? "" : note.trim());
+        values.put("color", safeColor);
+        values.put("overall_progress", overallProgress);
+        values.put("created_at", timestamp);
+        getWritableDatabase().insertWithOnConflict("highlights", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+
+        JSONObject result = new JSONObject();
+        try {
+            result.put("id", highlightId);
+            result.put("bookId", bookId);
+            result.put("unitIndex", unitIndex);
+            result.put("unitTitle", values.getAsString("unit_title"));
+            result.put("quote", values.getAsString("quote"));
+            result.put("contextPrefix", values.getAsString("context_prefix"));
+            result.put("contextSuffix", values.getAsString("context_suffix"));
+            result.put("note", values.getAsString("note"));
+            result.put("color", safeColor);
+            result.put("overallProgress", overallProgress);
+            result.put("createdAt", timestamp);
+        } catch (Exception ignored) {
         }
-        str9 = IoUtils.uuid();
-        if (j <= 0) {
-        }
-        ContentValues contentValues2 = new ContentValues();
-        contentValues2.put("id", str9);
-        contentValues2.put("book_id", str2);
-        contentValues2.put("unit_index", Integer.valueOf(i));
-        contentValues2.put("unit_title", str3 != null ? "" : str3);
-        contentValues2.put("quote", str4 != null ? "" : str4.trim());
-        contentValues2.put("context_prefix", str5 != null ? "" : str5);
-        contentValues2.put("context_suffix", str6 != null ? "" : str6);
-        contentValues2.put("note", str7 != null ? "" : str7.trim());
-        if (str8 != null) {
-            str10 = str8;
-            contentValues2.put("color", str10);
-            contentValues2.put("overall_progress", Double.valueOf(d));
-            contentValues2.put("created_at", Long.valueOf(currentTimeMillis));
-            getWritableDatabase().insertWithOnConflict("highlights", null, contentValues2, 5);
-            jSONObject = new JSONObject();
-            jSONObject.put("id", str9);
-            jSONObject.put("bookId", str2);
-            jSONObject.put("unitIndex", i);
-            jSONObject.put("unitTitle", contentValues2.getAsString("unit_title"));
-            jSONObject.put("quote", contentValues2.getAsString("quote"));
-            jSONObject.put("contextPrefix", contentValues2.getAsString("context_prefix"));
-            jSONObject.put("contextSuffix", contentValues2.getAsString("context_suffix"));
-            jSONObject.put("note", contentValues2.getAsString("note"));
-            jSONObject.put("color", contentValues2.getAsString("color"));
-            jSONObject.put("overallProgress", d);
-            jSONObject.put("createdAt", currentTimeMillis);
-        }
-        str10 = "sage";
-        contentValues2.put("color", str10);
-        contentValues2.put("overall_progress", Double.valueOf(d));
-        contentValues2.put("created_at", Long.valueOf(currentTimeMillis));
-        getWritableDatabase().insertWithOnConflict("highlights", null, contentValues2, 5);
-        jSONObject = new JSONObject();
-        jSONObject.put("id", str9);
-        jSONObject.put("bookId", str2);
-        jSONObject.put("unitIndex", i);
-        jSONObject.put("unitTitle", contentValues2.getAsString("unit_title"));
-        jSONObject.put("quote", contentValues2.getAsString("quote"));
-        jSONObject.put("contextPrefix", contentValues2.getAsString("context_prefix"));
-        jSONObject.put("contextSuffix", contentValues2.getAsString("context_suffix"));
-        jSONObject.put("note", contentValues2.getAsString("note"));
-        jSONObject.put("color", contentValues2.getAsString("color"));
-        jSONObject.put("overallProgress", d);
-        jSONObject.put("createdAt", currentTimeMillis);
-        return jSONObject;
+        return result;
     }
 
     public synchronized void updateHighlight(String str, String str2, String str3) {
@@ -806,7 +738,7 @@ public class ListaDb extends SQLiteOpenHelper {
                             if (rawQuery.moveToFirst()) {
                                 i3 = rawQuery.getInt(0);
                                 i4 = rawQuery.getInt(DB_VERSION);
-                                z = DB_VERSION;
+                                z = true;
                             } else {
                                 i3 = 0;
                                 i4 = 0;
@@ -858,7 +790,7 @@ public class ListaDb extends SQLiteOpenHelper {
                             i3 = rawQuery.getInt(0);
                             i4 = rawQuery.getInt(DB_VERSION);
                             j2 = rawQuery.getLong(2);
-                            z = DB_VERSION;
+                            z = true;
                         } else {
                             i3 = 0;
                             z = false;
