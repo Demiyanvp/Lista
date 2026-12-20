@@ -709,7 +709,11 @@ public class TtsController {
                 } catch (Throwable th) {
                     try {
                         thArr[0] = th;
-                        while (!cancelCheck.isCancelled() && !arrayBlockingQueue.offer(QueuedAudio.END, 120L, TimeUnit.MILLISECONDS)) {
+                        try {
+                            while (!cancelCheck.isCancelled() && !arrayBlockingQueue.offer(QueuedAudio.END, 120L, TimeUnit.MILLISECONDS)) {
+                            }
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
                         }
                     } finally {
                         while (!cancelCheck.isCancelled()) {
