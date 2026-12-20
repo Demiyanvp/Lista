@@ -1,0 +1,3 @@
+# Reconstructed/repacked APKs and Android build outputs
+*.apk
+app/build/

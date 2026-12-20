@@ -1,0 +1,49 @@
+name: Reassemble original APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["arena/84b117bb-lista"]
+    paths:
+      - "lista-binaries.zip.part-*"
+      - "scripts/reassemble-original-apk.sh"
+      - ".github/workflows/reassemble-original-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reassemble:
+    name: Reassemble APK from parts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Locate Android SDK and install signing tools
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$SDK_ROOT" ]]; then echo "Android SDK not found at $SDK_ROOT" >&2; exit 1; fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          sdkmanager --install "build-tools;35.0.0"
+
+      - name: Reassemble APK payload
+        run: bash scripts/reassemble-original-apk.sh Lista-v1.6.0-original.apk
+
+      - name: Align and sign reconstructed APK
+        run: bash scripts/sign-repacked-apk.sh Lista-v1.6.0-original.apk Lista-v1.6.0-repacked-debug.apk
+
+      - name: Upload installable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lista-v1.6.0-repacked-debug-apk
+          path: Lista-v1.6.0-repacked-debug.apk
+          if-no-files-found: error
+          retention-days: 30
