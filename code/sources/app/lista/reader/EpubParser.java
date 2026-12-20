@@ -185,7 +185,8 @@ public final class EpubParser {
                 NodeList nodeList2 = elementsByTagName;
                 String str8 = str2;
                 if (str4.isEmpty()) {
-                    for (ManifestItem manifestItem2 : hashMap.values()) {
+                    for (Object item : hashMap.values()) {
+                        ManifestItem manifestItem2 = (ManifestItem) item;
                         if (manifestItem2.mediaType.startsWith("image/") && (manifestItem2.id.toLowerCase(Locale.ROOT).contains("cover") || manifestItem2.path.toLowerCase(Locale.ROOT).contains("cover"))) {
                             str4 = manifestItem2.path;
                             break;

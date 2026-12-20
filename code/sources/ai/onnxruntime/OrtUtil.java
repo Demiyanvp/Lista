@@ -324,7 +324,7 @@ public final class OrtUtil {
 
     static Buffer convertArrayToBuffer(TensorInfo tensorInfo, Object obj) {
         ByteBuffer order = ByteBuffer.allocateDirect(((int) tensorInfo.numElements) * tensorInfo.type.size).order(ByteOrder.nativeOrder());
-        FloatBuffer floatBuffer = order;
+        Buffer floatBuffer = order;
         switch (AnonymousClass1.$SwitchMap$ai$onnxruntime$OnnxJavaType[tensorInfo.type.ordinal()]) {
             case 1:
                 floatBuffer = order.asFloatBuffer();

@@ -416,7 +416,7 @@ public final class SherpaNeuralBackend implements OfflineTtsBackend {
             } else {
                 float f3 = f2 * f;
                 if (Math.abs(f3) > 0.85f) {
-                    float tanh = (((float) Math.tanh((r4 - 0.85f) / 0.15f)) * 0.13f) + 0.85f;
+                    float tanh = (((float) Math.tanh((Math.abs(f3) - 0.85f) / 0.15f)) * 0.13f) + 0.85f;
                     f3 = f3 < 0.0f ? -tanh : tanh;
                 }
                 if (f3 > 0.985f) {

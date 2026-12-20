@@ -175,7 +175,7 @@ public final class CharsetDetector {
     }
 
     private static double scoreRussianText(String str) {
-        double d;
+        double d = 0.0d;
         double d2;
         int i = 0;
         char c = ' ';
