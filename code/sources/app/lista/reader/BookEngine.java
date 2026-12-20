@@ -350,6 +350,9 @@ public class BookEngine {
             } catch (Throwable th7) {
                 importFailure = th7;
             }
+            } catch (Throwable outerCopyFailure) {
+                importFailure = outerCopyFailure;
+            }
         } else {
             JSONObject bookJson3 = this.db.getBookJson(str2);
             if (bookJson3 == null) {
