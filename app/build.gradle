@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.lista.reader.neural'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.lista.reader.neural'
+        minSdk 24
+        targetSdk 33
+        versionCode 10
+        versionName '1.6.1-pdf-ocr'
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile '../code/AndroidManifest.xml'
+            java.srcDirs = ['../code/sources']
+            assets.srcDirs = ['src/main/assets']
+            jniLibs.srcDirs = ['src/main/jniLibs']
+            res.srcDirs = ['src/main/res']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        resources.excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*']
+    }
+}
+
+dependencies {
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+}

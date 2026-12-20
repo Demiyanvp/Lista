@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta id="themeColor" name="theme-color" content="#f6f5f1">
+  <title>Листа — ваше место для чтения</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- Crisp line SVG icon sprite in original Листа 1.7px stroke style -->
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-book" viewBox="0 0 24 24"><path d="M12 5v15M12 6C9 4 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-1-9 1Z"/></symbol>
+    <symbol id="icon-library" viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><path d="M16 5l4 14"/></symbol>
+    <symbol id="icon-shelves" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="icon-quote" viewBox="0 0 24 24"><path d="M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4.2-4 5"/><path d="M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4.2-4 5"/></symbol>
+    <symbol id="icon-stats" viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="5" y="12" width="3.2" height="8" rx="1"/><rect x="10.4" y="8" width="3.2" height="12" rx="1"/><rect x="15.8" y="4" width="3.2" height="16" rx="1"/></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-folder-scan" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h6"/><circle cx="17" cy="16" r="3"/><path d="m21 20-1.8-1.8"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="icon-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="icon-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+    <symbol id="icon-chevron-up" viewBox="0 0 24 24"><path d="m6 14.5 6-6 6 6"/></symbol>
+    <symbol id="icon-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.5 13.2A8.5 8.5 0 0 1 10.8 3.5a8.5 8.5 0 1 0 9.7 9.7Z"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+    <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></symbol>
+    <symbol id="icon-bookmark-filled" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.6 6.2.9-4.5 4.4 1.1 6.2L12 17.2 6.4 20.1l1.1-6.2L3 9.5l6.2-.9Z"/></symbol>
+    <symbol id="icon-star-filled" viewBox="0 0 24 24"><path fill="currentColor" d="m12 3 2.8 5.6 6.2.9-4.5 4.4 1.1 6.2L12 17.2 6.4 20.1l1.1-6.2L3 9.5l6.2-.9Z"/></symbol>
+    <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+    <symbol id="icon-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="icon-sort" viewBox="0 0 24 24"><path d="M4 7h12M4 12h8M4 17h5M17 7v11m0 0-3-3m3 3 3-3"/></symbol>
+    <symbol id="icon-toc" viewBox="0 0 24 24"><path d="M4 6h16M4 11h12M4 16h16M4 20h9"/></symbol>
+    <symbol id="icon-feed" viewBox="0 0 24 24"><rect x="6" y="7" width="12" height="10" rx="2"/><path d="M8 3h8M8 21h8"/></symbol>
+    <symbol id="icon-headphones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 7 5.2Z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="6" y="5" width="4.5" height="14" rx="1.2"/><rect fill="currentColor" stroke="none" x="13.5" y="5" width="4.5" height="14" rx="1.2"/></symbol>
+    <symbol id="icon-scroll" viewBox="0 0 24 24"><path d="M12 4v16m0 0-4-4m4 4 4-4"/><path d="M6 4h12"/></symbol>
+    <symbol id="icon-rotate" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 12a9 9 0 0 1 2-5.7M21 12a9 9 0 0 1-2 5.7"/></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="icon-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/></symbol>
+    <symbol id="icon-dots" viewBox="0 0 24 24"><circle fill="currentColor" stroke="none" cx="12" cy="5" r="1.6"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="1.6"/><circle fill="currentColor" stroke="none" cx="12" cy="19" r="1.6"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="icon-select" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="m8 12.2 2.8 2.8L16.2 9.5"/></symbol>
+    <symbol id="icon-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/></symbol>
+    <symbol id="icon-brightness" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+    <symbol id="icon-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></symbol>
+    <symbol id="icon-spark" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></symbol>
+    <symbol id="icon-align-left" viewBox="0 0 24 24"><path d="M4 6h16M4 11h11M4 16h14M4 20h9"/></symbol>
+    <symbol id="icon-align-justify" viewBox="0 0 24 24"><path d="M4 6h16M4 11h16M4 16h16M4 20h12"/></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="icon-series" viewBox="0 0 24 24"><path d="M4 19h16M6 15h12M8 11h8M10 7h4"/></symbol>
+  </svg>
+
+  <!-- ==================== MAIN SHELL (LIBRARY / TABS) ==================== -->
+  <div id="shellView" class="shell-view">
+    <header class="topbar">
+      <button id="brandBtn" class="brand" type="button" aria-label="Листа — главная">
+        <span class="brand-mark"><svg class="icon"><use href="#icon-book"/></svg></span>
+        <span class="brand-word">листа<span class="brand-dot">.</span></span>
+      </button>
+      <div class="topbar-actions">
+        <button id="topSearchToggle" class="icon-btn" type="button" aria-label="Поиск книг" title="Поиск">
+          <svg class="icon"><use href="#icon-search"/></svg>
+        </button>
+        <button id="topThemeToggle" class="icon-btn" type="button" aria-label="Переключить тему" title="Сменить тему">
+          <svg class="icon"><use id="topThemeIcon" href="#icon-moon"/></svg>
+        </button>
+        <button id="topAddBtn" class="btn-pill-add" type="button" aria-label="Добавить книги">
+          <svg class="icon"><use href="#icon-plus"/></svg>
+          <span>Добавить</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Search Bar -->
+    <div id="libSearchBar" class="search-bar" hidden>
+      <div class="search-input-wrap">
+        <svg class="icon search-ico"><use href="#icon-search"/></svg>
+        <input id="libSearchInput" type="search" placeholder="Название, автор, серия или жанр…" autocomplete="off">
+        <button id="libSearchClear" class="icon-btn sm" type="button" aria-label="Очистить" hidden>
+          <svg class="icon"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Active tab content -->
+    <main id="shellMain" class="shell-main">
+      <!-- TAB 1: КНИГИ -->
+      <section id="tabBooks" class="tab-pane active" aria-label="Моя библиотека"></section>
+
+      <!-- TAB 2: ПОЛКИ / АВТОРЫ / СЕРИИ / ФОРМАТЫ -->
+      <section id="tabShelves" class="tab-pane" hidden aria-label="Полки и категории"></section>
+
+      <!-- TAB 3: ЦИТАТЫ И ЗАКЛАДКИ -->
+      <section id="tabQuotes" class="tab-pane" hidden aria-label="Цитаты и закладки"></section>
+
+      <!-- TAB 4: СТАТИСТИКА -->
+      <section id="tabStats" class="tab-pane" hidden aria-label="Статистика чтения"></section>
+
+      <!-- TAB 5: ЕЩЁ / НАСТРОЙКИ -->
+      <section id="tabMore" class="tab-pane" hidden aria-label="Настройки и резервные копии"></section>
+    </main>
+
+    <!-- Bottom Navigation Bar (one-handed thumb zone) -->
+    <nav class="bottom-nav" aria-label="Разделы приложения">
+      <button class="nav-item active" data-tab="books" type="button">
+        <svg class="icon"><use href="#icon-library"/></svg>
+        <span>Книги</span>
+      </button>
+      <button class="nav-item" data-tab="shelves" type="button">
+        <svg class="icon"><use href="#icon-shelves"/></svg>
+        <span>Полки</span>
+      </button>
+      <button class="nav-item" data-tab="quotes" type="button">
+        <svg class="icon"><use href="#icon-quote"/></svg>
+        <span>Цитаты</span>
+      </button>
+      <button class="nav-item" data-tab="stats" type="button">
+        <svg class="icon"><use href="#icon-stats"/></svg>
+        <span>Прогресс</span>
+      </button>
+      <button class="nav-item" data-tab="more" type="button">
+        <svg class="icon"><use href="#icon-more"/></svg>
+        <span>Настройки</span>
+      </button>
+    </nav>
+
+    <!-- Multi-select batch action bar (overlays bottom nav when selecting books) -->
+    <div id="batchActionBar" class="batch-bar" hidden aria-label="Действия с выбранными книгами">
+      <div class="batch-bar-count"><strong id="batchCountNum">0</strong><span>выбрано</span></div>
+      <div class="batch-bar-actions">
+        <button id="batchShelfBtn" class="batch-bar-btn" type="button">
+          <svg class="icon"><use href="#icon-shelves"/></svg>
+          <span>В полку</span>
+        </button>
+        <button id="batchDelBtn" class="batch-bar-btn danger" type="button">
+          <svg class="icon"><use href="#icon-trash"/></svg>
+          <span>Удалить</span>
+        </button>
+        <button id="batchCancelBtn" class="icon-btn sm" type="button" aria-label="Отменить выбор" title="Отмена">
+          <svg class="icon"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== READER VIEW (FULLSCREEN) ==================== -->
+  <div id="readerView" class="reader-view" data-rtheme="light" hidden>
+    <!-- Warm blue-light eye comfort overlay -->
+    <div id="warmFilterOverlay" class="warm-overlay" aria-hidden="true"></div>
+
+    <!-- Brightness edge-swipe HUD indicator -->
+    <div id="brightnessHud" class="brightness-hud" hidden>
+      <svg class="icon"><use href="#icon-brightness"/></svg>
+      <div class="brightness-bar-track"><div id="brightnessBarFill" class="brightness-bar-fill"></div></div>
+      <span id="brightnessHudText">50%</span>
+    </div>
+
+    <!-- Pinch-to-zoom live indicator -->
+    <div id="zoomHud" class="zoom-hud" hidden>18 пт</div>
+
+    <!-- Main reading surface -->
+    <div id="readerStage" class="reader-stage">
+      <!-- Reflow text / HTML / FB2 / EPUB / DOCX / MD / XLSX container -->
+      <div id="readerScrollWrap" class="reader-scroll-wrap" hidden>
+        <div id="readerPrevChapWrap" class="chap-nav-banner" hidden>
+          <button id="btnPrevChapterBanner" class="btn-soft" type="button">← Предыдущая глава</button>
+        </div>
+        <article id="readerArticle" class="reader-article"></article>
+        <div id="readerNextChapWrap" class="chap-nav-banner" hidden>
+          <button id="btnNextChapterBanner" class="btn-primary-sm" type="button">Следующая глава →</button>
+        </div>
+      </div>
+
+      <!-- Paginated CSS-column horizontal book mode -->
+      <div id="readerPageViewport" class="reader-page-viewport" hidden>
+        <div id="readerPageTrack" class="reader-page-track">
+          <article id="readerPageArticle" class="reader-article paged-article"></article>
+        </div>
+      </div>
+
+      <!-- PDF & CBZ / Image viewer -->
+      <div id="readerMediaWrap" class="reader-media-wrap" hidden></div>
+
+      <!-- Loading spinner inside reader -->
+      <div id="readerLoading" class="reader-loading" hidden>
+        <div class="spinner"></div>
+        <span id="readerLoadingText">Открываю книгу…</span>
+      </div>
+    </div>
+
+    <!-- Minimal unobtrusive bottom status line (always visible when enabled, hosts collapsed TTS pill) -->
+    <div id="readerMiniBar" class="reader-mini-bar">
+      <span id="miniChapter" class="mini-chapter"></span>
+      <div id="ttsMiniPill" class="tts-mini-pill" hidden>
+        <button id="ttsMiniPlayBtn" class="tts-mini-play" type="button" aria-label="Пауза / Воспроизведение">
+          <svg class="icon"><use id="ttsMiniPlayIcon" href="#icon-pause"/></svg>
+        </button>
+        <button id="ttsMiniExpandBtn" class="tts-mini-expand" type="button" aria-label="Развернуть панель озвучки">
+          <svg class="icon tts-mini-hp"><use href="#icon-headphones"/></svg>
+          <span id="ttsMiniLabel" class="tts-mini-label">Озвучка</span>
+          <svg class="icon tts-mini-up"><use href="#icon-chevron-up"/></svg>
+        </button>
+      </div>
+      <span id="miniClock" class="mini-meta"></span>
+      <span id="miniProgress" class="mini-meta mini-pct"></span>
+    </div>
+
+    <!-- Floating top HUD bar -->
+    <header id="readerTopHud" class="reader-hud reader-hud-top" hidden>
+      <button id="readerBackBtn" class="icon-btn" type="button" aria-label="Вернуться в библиотеку">
+        <svg class="icon"><use href="#icon-back"/></svg>
+      </button>
+      <div class="reader-hud-titles">
+        <div id="readerHudTitle" class="reader-hud-title"></div>
+        <div id="readerHudSub" class="reader-hud-sub"></div>
+      </div>
+      <button id="readerSearchBtn" class="icon-btn" type="button" aria-label="Поиск по книге" title="Поиск">
+        <svg class="icon"><use href="#icon-search"/></svg>
+      </button>
+      <button id="readerMdBtn" class="hud-chip-btn" type="button" aria-label="Markdown" title="Форматирование Markdown" hidden>MD</button>
+      <button id="readerQuickBmBtn" class="icon-btn" type="button" aria-label="Закладка" title="Быстрая закладка">
+        <svg class="icon"><use id="readerQuickBmIcon" href="#icon-bookmark"/></svg>
+      </button>
+      <button id="readerTocBtn" class="icon-btn" type="button" aria-label="Оглавление и закладки" title="Оглавление">
+        <svg class="icon"><use href="#icon-toc"/></svg>
+      </button>
+    </header>
+
+    <!-- Floating bottom HUD bar -->
+    <footer id="readerBottomHud" class="reader-hud reader-hud-bottom" hidden>
+      <div class="reader-slider-info">
+        <span id="sliderChapterLabel" class="slider-chap-lbl"></span>
+        <span id="sliderPageLabel" class="slider-page-lbl"></span>
+      </div>
+      <div class="reader-slider-row">
+        <button id="readerPrevBtn" class="icon-btn sm" type="button" aria-label="Назад">
+          <svg class="icon"><use href="#icon-left"/></svg>
+        </button>
+        <input id="readerSlider" class="range-input" type="range" min="0" max="100" value="0" step="1" aria-label="Позиция в книге">
+        <button id="readerNextBtn" class="icon-btn sm" type="button" aria-label="Вперёд">
+          <svg class="icon"><use href="#icon-right"/></svg>
+        </button>
+      </div>
+      <div class="reader-tools-row">
+        <button id="readerAaBtn" class="tool-btn" type="button">
+          <span class="tool-aa">Aa</span>
+          <span>Вид</span>
+        </button>
+        <button id="readerModeBtn" class="tool-btn" type="button">
+          <svg class="icon"><use id="readerModeIcon" href="#icon-book"/></svg>
+          <span id="readerModeLabel">Книга</span>
+        </button>
+        <button id="readerTtsBtn" class="tool-btn" type="button">
+          <svg class="icon"><use href="#icon-headphones"/></svg>
+          <span id="readerTtsLabel">Вслух</span>
+        </button>
+        <button id="readerAutoBtn" class="tool-btn" type="button">
+          <svg class="icon"><use href="#icon-scroll"/></svg>
+          <span>Скролл</span>
+        </button>
+        <button id="readerRotateBtn" class="tool-btn" type="button">
+          <svg class="icon"><use href="#icon-rotate"/></svg>
+          <span id="readerRotateLabel">Поворот</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Floating text selection highlight toolbar -->
+    <div id="selectionBar" class="selection-bar" hidden>
+      <div class="sel-colors">
+        <button class="hl-dot hl-sage" data-hl-color="sage" type="button" aria-label="Шалфей"></button>
+        <button class="hl-dot hl-honey" data-hl-color="honey" type="button" aria-label="Мёд"></button>
+        <button class="hl-dot hl-sky" data-hl-color="sky" type="button" aria-label="Небо"></button>
+        <button class="hl-dot hl-terra" data-hl-color="terra" type="button" aria-label="Терракота"></button>
+      </div>
+      <span class="sel-divider"></span>
+      <button id="selNoteBtn" class="sel-act" type="button" title="Заметка"><svg class="icon"><use href="#icon-edit"/></svg></button>
+      <button id="selCopyBtn" class="sel-act" type="button" title="Копировать"><svg class="icon"><use href="#icon-copy"/></svg></button>
+      <button id="selShareBtn" class="sel-act" type="button" title="Поделиться"><svg class="icon"><use href="#icon-share"/></svg></button>
+      <button id="selSearchBtn" class="sel-act" type="button" title="Найти в книге"><svg class="icon"><use href="#icon-search"/></svg></button>
+    </div>
+
+    <!-- Floating TTS mini-player -->
+    <div id="ttsBar" class="tts-bar" hidden>
+      <div class="tts-top">
+        <div class="tts-info">
+          <strong id="ttsStatusLabel">Чтение вслух</strong>
+          <span id="ttsSleepBadge" class="tts-sleep-badge" hidden></span>
+        </div>
+        <button id="ttsCollapseBtn" class="tts-collapse-btn" type="button" aria-label="Свернуть панель озвучки" title="Свернуть панель">
+          <svg class="icon"><use href="#icon-chevron-down"/></svg>
+          <span>Свернуть</span>
+        </button>
+        <button id="ttsTimerBtn" class="icon-btn sm" type="button" aria-label="Таймер сна" title="Таймер сна">
+          <svg class="icon"><use href="#icon-timer"/></svg>
+        </button>
+        <button id="ttsCloseBtn" class="icon-btn sm" type="button" aria-label="Остановить озвучку">
+          <svg class="icon"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+      <div class="tts-controls">
+        <button id="ttsPrevPara" class="icon-btn" type="button" aria-label="Предыдущий абзац"><svg class="icon"><use href="#icon-left"/></svg></button>
+        <button id="ttsPlayPause" class="tts-play-btn" type="button" aria-label="Пауза / Воспроизведение">
+          <svg class="icon"><use id="ttsPlayIcon" href="#icon-play"/></svg>
+        </button>
+        <button id="ttsNextPara" class="icon-btn" type="button" aria-label="Следующий абзац"><svg class="icon"><use href="#icon-right"/></svg></button>
+        <button id="ttsSpeedBtn" class="tts-chip" type="button">1.0×</button>
+        <button id="ttsSysBtn" class="tts-chip muted" type="button" title="Голоса Android">Голос</button>
+      </div>
+    </div>
+
+    <!-- Floating Auto-scroll mini-bar -->
+    <div id="autoScrollBar" class="autoscroll-bar" hidden>
+      <button id="autoToggleBtn" class="icon-btn sm" type="button" aria-label="Пауза">
+        <svg class="icon"><use id="autoToggleIcon" href="#icon-pause"/></svg>
+      </button>
+      <span class="auto-lbl">Скорость</span>
+      <input id="autoSpeedSlider" class="range-input" type="range" min="10" max="120" value="36" step="2">
+      <span id="autoSpeedVal" class="auto-val">36</span>
+      <button id="autoCloseBtn" class="icon-btn sm" type="button" aria-label="Закрыть">
+        <svg class="icon"><use href="#icon-close"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== GLOBAL BOTTOM SHEET / MODAL HOST ==================== -->
+  <div id="sheetBackdrop" class="sheet-backdrop" hidden>
+    <section id="sheetDialog" class="sheet-dialog" role="dialog" aria-modal="true">
+      <div class="sheet-handle-wrap"><span class="sheet-handle"></span></div>
+      <div id="sheetHeader" class="sheet-header">
+        <h2 id="sheetTitle" class="sheet-title"></h2>
+        <button id="sheetCloseBtn" class="icon-btn sm" type="button" aria-label="Закрыть">
+          <svg class="icon"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+      <div id="sheetBody" class="sheet-body"></div>
+    </section>
+  </div>
+
+  <!-- Import progress pill -->
+  <div id="progressPill" class="progress-pill" role="status" hidden>
+    <div class="spinner xs"></div>
+    <span id="progressPillText">Загрузка…</span>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="js/bridge.js"></script>
+  <script src="js/reader.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
