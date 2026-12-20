@@ -120,8 +120,9 @@ public final class IoUtils {
             messageDigest.update(Long.toString(length).getBytes("UTF-8"));
             FileInputStream fileInputStream = new FileInputStream(file);
             try {
-                messageDigest.update(readBytes(fileInputStream, 262144));
-                long length2 = (length - 262144) - r5.length;
+                byte[] firstSample = readBytes(fileInputStream, 262144);
+                messageDigest.update(firstSample);
+                long length2 = (length - 262144) - firstSample.length;
                 if (length2 > 0) {
                     long j = 0;
                     while (j < length2) {

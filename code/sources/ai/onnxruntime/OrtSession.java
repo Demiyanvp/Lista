@@ -681,7 +681,7 @@ public class OrtSession implements AutoCloseable {
 
     public static class RunOptions implements AutoCloseable {
         private boolean closed = false;
-        private final long nativeHandle = createRunOptions(OnnxRuntime.ortApiHandle);
+        private final long nativeHandle;
 
         private native void addActiveLoraAdapter(long j, long j2, long j3) throws OrtException;
 
@@ -690,6 +690,10 @@ public class OrtSession implements AutoCloseable {
         private static native void close(long j, long j2);
 
         private static native long createRunOptions(long j) throws OrtException;
+
+        public RunOptions() throws OrtException {
+            this.nativeHandle = createRunOptions(OnnxRuntime.ortApiHandle);
+        }
 
         private native int getLogLevel(long j, long j2) throws OrtException;
 

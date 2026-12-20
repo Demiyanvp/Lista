@@ -25,64 +25,39 @@ public class PdfHandler {
     }
 
     public PdfMeta inspectFile(File file) throws IOException {
-        PdfRenderer pdfRenderer;
-        PdfMeta pdfMeta = new PdfMeta();
-        ParcelFileDescriptor open = ParcelFileDescriptor.open(file, 268435456);
-        PdfRenderer pdfRenderer2 = null;
+        PdfMeta meta = new PdfMeta();
+        ParcelFileDescriptor descriptor = null;
+        PdfRenderer pdfRenderer = null;
         try {
-            try {
-                pdfRenderer = new PdfRenderer(open);
-            } catch (Throwable th) {
-                th = th;
+            descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+            pdfRenderer = new PdfRenderer(descriptor);
+            meta.pageCount = pdfRenderer.getPageCount();
+            if (meta.pageCount > 0) {
+                PdfRenderer.Page page = pdfRenderer.openPage(0);
+                try {
+                    int pageWidth = Math.max(1, page.getWidth());
+                    int pageHeight = Math.max(1, page.getHeight());
+                    float scale = Math.min(420f / pageWidth, 620f / pageHeight);
+                    int width = Math.max(1, Math.round(pageWidth * scale));
+                    int height = Math.max(1, Math.round(pageHeight * scale));
+                    Bitmap cover = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                    new Canvas(cover).drawColor(0xFFFFFFFF);
+                    page.render(cover, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    meta.coverBitmap = cover;
+                } finally {
+                    page.close();
+                }
             }
+            return meta;
         } catch (SecurityException e) {
-            e = e;
-        }
-        try {
-            pdfMeta.pageCount = pdfRenderer.getPageCount();
-            if (pdfMeta.pageCount > 0) {
-                PdfRenderer.Page openPage = pdfRenderer.openPage(0);
-                try {
-                    int max = Math.max(1, openPage.getWidth());
-                    int i = 420;
-                    float max2 = Math.max(1, openPage.getHeight());
-                    float f = max;
-                    int max3 = Math.max(1, Math.round((420 * max2) / f));
-                    if (max3 > 620) {
-                        i = Math.max(1, Math.round((620 * f) / max2));
-                        max3 = 620;
-                    }
-                    Bitmap createBitmap = Bitmap.createBitmap(i, max3, Bitmap.Config.ARGB_8888);
-                    new Canvas(createBitmap).drawColor(-1);
-                    openPage.render(createBitmap, null, null, 1);
-                    pdfMeta.coverBitmap = createBitmap;
-                    openPage.close();
-                } catch (Throwable th2) {
-                    openPage.close();
-                    throw th2;
-                }
-            }
-            try {
-                pdfRenderer.close();
-            } catch (Exception unused) {
-            }
-            IoUtils.closeQuietly(open);
-            return pdfMeta;
-        } catch (SecurityException e2) {
-            e = e2;
-            pdfRenderer2 = pdfRenderer;
             throw new IOException("PDF защищён паролем", e);
-        } catch (Throwable th3) {
-            th = th3;
-            pdfRenderer2 = pdfRenderer;
-            if (pdfRenderer2 != null) {
-                try {
-                    pdfRenderer2.close();
-                } catch (Exception unused2) {
-                }
+        } finally {
+            if (pdfRenderer != null) {
+                try { pdfRenderer.close(); } catch (Exception ignored) { }
             }
-            IoUtils.closeQuietly(open);
-            throw th;
+            if (descriptor != null) {
+                try { descriptor.close(); } catch (Exception ignored) { }
+            }
         }
     }
 
@@ -133,53 +108,16 @@ public class PdfHandler {
         return jSONObject;
     }
 
-    public byte[] renderPageJpeg(String str, File file, int i, int i2, boolean z) throws IOException {
-        byte[] byteArray;
-        synchronized (this.lock) {
-            if (!str.equals(this.openBookId) || this.renderer == null) {
-                openBook(str, file);
-            }
-            PdfRenderer pdfRenderer = this.renderer;
-            if (pdfRenderer == null || i < 0 || i >= pdfRenderer.getPageCount()) {
-                throw new IOException("Страница PDF не найдена");
-            }
-            int max = Math.max(140, Math.min(i2, z ? 320 : MAX_RENDER_WIDTH));
-            PdfRenderer.Page openPage = this.renderer.openPage(i);
-            Bitmap bitmap = null;
-            try {
-                int max2 = Math.max(1, openPage.getWidth());
-                float max3 = Math.max(1, openPage.getHeight());
-                float f = max2;
-                int max4 = Math.max(1, Math.round((max * max3) / f));
-                if (max4 > MAX_RENDER_HEIGHT) {
-                    max = Math.max(1, Math.round((MAX_RENDER_HEIGHT * f) / max3));
-                    max4 = MAX_RENDER_HEIGHT;
-                }
-                Bitmap createBitmap = Bitmap.createBitmap(max, max4, Bitmap.Config.ARGB_8888);
-                try {
-                    new Canvas(createBitmap).drawColor(-1);
-                    openPage.render(createBitmap, null, null, 1);
-                    ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-                    createBitmap.compress(Bitmap.CompressFormat.JPEG, z ? 76 : 90, byteArrayOutputStream);
-                    byteArray = byteArrayOutputStream.toByteArray();
-                    if (createBitmap != null) {
-                        createBitmap.recycle();
-                    }
-                    openPage.close();
-                } catch (Throwable th) {
-                    bitmap = createBitmap;
-                    th = th;
-                    if (bitmap != null) {
-                        bitmap.recycle();
-                    }
-                    openPage.close();
-                    throw th;
-                }
-            } catch (Throwable th2) {
-                th = th2;
-            }
+    public byte[] renderPageJpeg(String bookId, File file, int pageIndex, int targetWidth, boolean thumbnail) throws IOException {
+        int width = Math.max(140, Math.min(targetWidth, thumbnail ? 320 : MAX_RENDER_WIDTH));
+        Bitmap bitmap = renderPageBitmap(bookId, file, pageIndex, width);
+        try {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, thumbnail ? 76 : 90, output);
+            return output.toByteArray();
+        } finally {
+            if (!bitmap.isRecycled()) bitmap.recycle();
         }
-        return byteArray;
     }
 
     /** Render a page for offline OCR. The caller owns and must recycle the bitmap. */

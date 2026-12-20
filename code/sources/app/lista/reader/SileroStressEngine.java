@@ -377,8 +377,8 @@ public final class SileroStressEngine {
         float[] fArr2;
         int i3;
         int i4;
-        OnnxTensor onnxTensor;
-        OnnxTensor onnxTensor2;
+        OnnxTensor onnxTensor = null;
+        OnnxTensor onnxTensor2 = null;
         SileroStressEngine sileroStressEngine = this;
         ArrayList arrayList5 = new ArrayList();
         ArrayList arrayList6 = new ArrayList();
@@ -490,50 +490,22 @@ public final class SileroStressEngine {
             OrtSession.Result result = null;
             try {
                 onnxTensor = OnnxTensor.createTensor(sileroStressEngine.env, LongBuffer.wrap(jArr2), new long[]{size4});
-                try {
-                    onnxTensor2 = OnnxTensor.createTensor(sileroStressEngine.env, LongBuffer.wrap(jArr), new long[]{size2});
-                    try {
-                        HashMap hashMap = new HashMap(4);
-                        hashMap.put("ind", onnxTensor);
-                        hashMap.put("offsets", onnxTensor2);
-                        result = sileroStressEngine.ngramSession.run(hashMap);
-                        FloatBuffer floatBuffer = ((OnnxTensor) result.get(PAD_ID)).getFloatBuffer();
-                        FloatBuffer floatBuffer2 = ((OnnxTensor) result.get(UNK_ID)).getFloatBuffer();
-                        for (int i14 = PAD_ID; i14 < size2; i14 += UNK_ID) {
-                            int intValue = ((Integer) arrayList9.get(i14)).intValue();
-                            iArr[intValue] = softmaxArgmax(floatBuffer, i14 * 10, 10, fArr3, intValue);
-                            iArr2[intValue] = softmaxArgmax(floatBuffer2, i14 * 7, 7, fArr4, intValue);
-                        }
-                        if (result != null) {
-                            result.close();
-                        }
-                        if (onnxTensor != null) {
-                            onnxTensor.close();
-                        }
-                        if (onnxTensor2 != null) {
-                            onnxTensor2.close();
-                        }
-                    } catch (Throwable th) {
-                        th = th;
-                        if (result != null) {
-                            result.close();
-                        }
-                        if (onnxTensor != null) {
-                            onnxTensor.close();
-                        }
-                        if (onnxTensor2 != null) {
-                            onnxTensor2.close();
-                        }
-                        throw th;
-                    }
-                } catch (Throwable th2) {
-                    th = th2;
-                    onnxTensor2 = null;
+                onnxTensor2 = OnnxTensor.createTensor(sileroStressEngine.env, LongBuffer.wrap(jArr), new long[]{size2});
+                HashMap hashMap = new HashMap(4);
+                hashMap.put("ind", onnxTensor);
+                hashMap.put("offsets", onnxTensor2);
+                result = sileroStressEngine.ngramSession.run(hashMap);
+                FloatBuffer floatBuffer = ((OnnxTensor) result.get(PAD_ID)).getFloatBuffer();
+                FloatBuffer floatBuffer2 = ((OnnxTensor) result.get(UNK_ID)).getFloatBuffer();
+                for (int i14 = PAD_ID; i14 < size2; i14 += UNK_ID) {
+                    int intValue = ((Integer) arrayList9.get(i14)).intValue();
+                    iArr[intValue] = softmaxArgmax(floatBuffer, i14 * 10, 10, fArr3, intValue);
+                    iArr2[intValue] = softmaxArgmax(floatBuffer2, i14 * 7, 7, fArr4, intValue);
                 }
-            } catch (Throwable th3) {
-                th = th3;
-                onnxTensor = null;
-                onnxTensor2 = null;
+            } finally {
+                if (result != null) result.close();
+                if (onnxTensor != null) onnxTensor.close();
+                if (onnxTensor2 != null) onnxTensor2.close();
             }
         }
         StringBuilder sb = new StringBuilder(str.length() + i);
@@ -661,7 +633,7 @@ public final class SileroStressEngine {
                                 arrayList21.clear();
                                 i3 = PAD_ID;
                                 arrayList21.add((Integer) arrayList18.get(PAD_ID));
-                                z6 = UNK_ID;
+                                z6 = true;
                             } else {
                                 i3 = PAD_ID;
                             }
