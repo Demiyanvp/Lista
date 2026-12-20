@@ -45,9 +45,11 @@ public final class OrtCUDAProviderOptions extends StringConfigProviderOptions {
         super(loadLibraryAndCreate(PROVIDER, new OrtProviderOptions.OrtProviderSupplier() { // from class: ai.onnxruntime.providers.OrtCUDAProviderOptions$$ExternalSyntheticLambda0
             @Override // ai.onnxruntime.OrtProviderOptions.OrtProviderSupplier
             public final long create() {
-                long create;
-                create = OrtCUDAProviderOptions.create(OrtCUDAProviderOptions.getApiHandle());
-                return create;
+                try {
+                    return OrtCUDAProviderOptions.create(OrtCUDAProviderOptions.getApiHandle());
+                } catch (OrtException e) {
+                    throw new RuntimeException(e);
+                }
             }
         }));
         if (i < 0) {

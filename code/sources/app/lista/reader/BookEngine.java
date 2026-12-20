@@ -67,7 +67,8 @@ public class BookEngine {
         Code decompiled incorrectly, please refer to instructions dump.
     */
     public ImportOutcome importUri(Uri uri, int i, String str, String str2) {
-        ImportOutcome importOutcome;
+        ImportOutcome importErrorOutcome;
+        Throwable importFailure = null;
         BookStorage.UriMeta queryUriMeta;
         String detectFormat;
         int i2;
@@ -104,8 +105,9 @@ public class BookEngine {
             queryUriMeta = this.storage.queryUriMeta(uri);
             detectFormat = IoUtils.detectFormat(queryUriMeta.fileName, queryUriMeta.mimeType);
         } catch (Throwable th) {
-            th = th;
-            importOutcome = importOutcome3;
+            this.db.logDiag("error", "import_failed", th.getClass().getSimpleName());
+            importOutcome3.error = th.getMessage() != null ? th.getMessage() : "Не удалось импортировать файл";
+            return importOutcome3;
         }
         if (detectFormat.isEmpty()) {
             importOutcome3.skipped = true;
@@ -122,13 +124,13 @@ public class BookEngine {
                 return importOutcome3;
             }
             String storageMode = this.storage.getStorageMode();
-            importOutcome = this.storage.tryPersistReadPermission(uri, i);
+            boolean importOutcome = this.storage.tryPersistReadPermission(uri, i);
             if ("copy".equals(storageMode)) {
                 i2 = 1;
             } else if (!"link".equals(storageMode)) {
-                i2 = importOutcome ^ 1;
+                i2 = importOutcome ? 0 : 1;
             } else {
-                if (importOutcome == 0 && "content".equals(uri.getScheme())) {
+                if (!importOutcome && "content".equals(uri.getScheme())) {
                     importOutcome3.error = "Источник не поддерживает постоянный доступ Android. Переключите режим хранения на «Гибридный» или «Копия».";
                     this.db.logDiag("warn", "import_link_rejected", "fmt=" + detectFormat);
                     return importOutcome3;
@@ -312,7 +314,8 @@ public class BookEngine {
                             contentValues2.put(str5, str15);
                             try {
                                 try {
-                                    if (importOutcome == 0 && !"file".equals(uri.getScheme())) {
+                                    ImportOutcome importOutcome4 = importOutcome2;
+                                    if (!importOutcome && !"file".equals(uri.getScheme())) {
                                         uri2 = str4;
                                         contentValues2.put(str6, uri2);
                                         contentValues2.put("source_folder", str != null ? str4 : str);
@@ -331,7 +334,6 @@ public class BookEngine {
                                         sb.append(" mode=");
                                         sb.append(i4 == 0 ? str3 : "link");
                                         listaDb.logDiag("info", "book_imported", sb.toString());
-                                        ImportOutcome importOutcome4 = importOutcome2;
                                         importOutcome4.bookId = uuid;
                                         importOutcome4.title = str10;
                                         if (file.exists()) {
@@ -345,11 +347,11 @@ public class BookEngine {
                                     }
                                     return importOutcome4;
                                 } catch (Throwable th2) {
-                                    th = th2;
+                                    importFailure = th2;
                                     if (file.exists()) {
                                         file.delete();
                                     }
-                                    throw th;
+                                    throw new RuntimeException(th2);
                                 }
                                 this.db.upsertBook(contentValues2);
                                 ListaDb listaDb2 = this.db;
@@ -361,10 +363,8 @@ public class BookEngine {
                                 listaDb2.logDiag("info", "book_imported", sb2.toString());
                                 ImportOutcome importOutcome42 = importOutcome2;
                             } catch (Throwable th3) {
-                                th = th3;
-                                if (file.exists()) {
-                                }
-                                throw th;
+                                importFailure = th3;
+                                throw new RuntimeException(th3);
                             }
                             uri2 = uri.toString();
                             contentValues2.put(str6, uri2);
@@ -377,23 +377,20 @@ public class BookEngine {
                             contentValues2.put("status", "unread");
                             contentValues2.put("added_at", Long.valueOf(System.currentTimeMillis()));
                         } catch (Throwable th4) {
-                            th = th4;
+                            importFailure = th4;
                         }
                     } catch (Throwable th5) {
-                        th = th5;
-                        if (file.exists()) {
-                        }
-                        throw th;
+                        importFailure = th5;
+                        throw new RuntimeException(th5);
                     }
                 } catch (Throwable th6) {
-                    th = th6;
+                    importFailure = th6;
                     file = copyUriToTempFile;
-                    if (file.exists()) {
-                    }
-                    throw th;
+                    if (file.exists()) file.delete();
+                    throw new RuntimeException(th6);
                 }
             } catch (Throwable th7) {
-                th = th7;
+                importFailure = th7;
             }
         } else {
             JSONObject bookJson3 = this.db.getBookJson(str2);
@@ -427,13 +424,14 @@ public class BookEngine {
                 this.db.logDiag("info", "book_relinked", "fmt=" + detectFormat);
                 return importOutcome3;
             } catch (Throwable th8) {
-                th = th8;
-                importOutcome = importOutcome3;
+                importFailure = th8;
+                importErrorOutcome = importOutcome3;
             }
         }
-        this.db.logDiag("error", "import_failed", th.getClass().getSimpleName());
-        importOutcome.error = th.getMessage() != null ? th.getMessage() : "Не удалось импортировать файл";
-        return importOutcome;
+        this.db.logDiag("error", "import_failed", importFailure == null ? "ImportError" : importFailure.getClass().getSimpleName());
+        importErrorOutcome.error = importFailure != null && importFailure.getMessage() != null
+                ? importFailure.getMessage() : "Не удалось импортировать файл";
+        return importErrorOutcome;
     }
 
     public void upgradeSampleBookIfLegacy() {

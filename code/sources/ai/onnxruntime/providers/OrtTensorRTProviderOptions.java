@@ -45,9 +45,11 @@ public final class OrtTensorRTProviderOptions extends StringConfigProviderOption
         super(loadLibraryAndCreate(PROVIDER, new OrtProviderOptions.OrtProviderSupplier() { // from class: ai.onnxruntime.providers.OrtTensorRTProviderOptions$$ExternalSyntheticLambda0
             @Override // ai.onnxruntime.OrtProviderOptions.OrtProviderSupplier
             public final long create() {
-                long create;
-                create = OrtTensorRTProviderOptions.create(OrtTensorRTProviderOptions.getApiHandle());
-                return create;
+                try {
+                    return OrtTensorRTProviderOptions.create(OrtTensorRTProviderOptions.getApiHandle());
+                } catch (OrtException e) {
+                    throw new RuntimeException(e);
+                }
             }
         }));
         if (i < 0) {
