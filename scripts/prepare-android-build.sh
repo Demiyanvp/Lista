@@ -14,6 +14,10 @@ mkdir -p "$ROOT/app/src/main/assets" "$ROOT/app/src/main/jniLibs" "$ROOT/app/src
 cp -a "$BINARY_ROOT/assets/." "$ROOT/app/src/main/assets/"
 cp -a "$BINARY_ROOT/lib/." "$ROOT/app/src/main/jniLibs/"
 cp -a "$BINARY_ROOT/res/." "$ROOT/app/src/main/res/"
+# The extracted APK's res/*.xml files are compiled binary XML, not source XML.
+# The source app needs only the original PNG icons; provide theme/styles as XML separately.
+rm -rf "$ROOT/app/src/main/res/mipmap-anydpi-v26"
+find "$ROOT/app/src/main/res/drawable" -type f -name '*.xml' -delete 2>/dev/null || true
 
 if [[ -d "$ROOT/app/src/main/assets/ocr/ppocrv5_mobile" ]]; then
   if [[ -s "$ROOT/app/src/main/assets/ocr/ppocrv5_mobile/det.onnx" \
