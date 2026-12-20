@@ -307,9 +307,9 @@ public class BackupManager {
         String str10;
         int i9;
         String str11;
-        String str12;
-        String str13;
-        String str14;
+        String str12 = "";
+        String str13 = "";
+        String str14 = "";
         boolean z;
         String str15;
         JSONArray optJSONArray;
