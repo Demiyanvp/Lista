@@ -99,112 +99,53 @@ public interface OfflineTtsBackend {
             }
         }
 
-        public static void extractAssetZipIfNeeded(Context context, String str, File file, String str2) throws IOException {
-            InputStream inputStream;
-            ZipInputStream zipInputStream;
-            if (new File(file, str2).isFile()) {
-                return;
-            }
-            File file2 = new File(file.getParentFile(), file.getName() + ".tmp");
-            deleteRec(file2);
-            if (!file2.mkdirs()) {
-                throw new IOException("Не удалось создать папку для голоса: " + file2.getName());
-            }
-            String str3 = file2.getCanonicalPath() + File.separator;
-            byte[] bArr = new byte[32768];
-            InputStream inputStream2 = null;
-            try {
-                inputStream = context.getAssets().open(str);
-                try {
-                    zipInputStream = new ZipInputStream(new BufferedInputStream(inputStream, 32768));
-                    while (true) {
-                        try {
-                            ZipEntry nextEntry = zipInputStream.getNextEntry();
-                            if (nextEntry != null) {
-                                String name = nextEntry.getName();
-                                if (name != null && !name.isEmpty() && !name.contains("..")) {
-                                    File file3 = new File(file2, name);
-                                    if (!file3.getCanonicalPath().startsWith(str3)) {
-                                        throw new IOException("Unsafe zip entry: " + name);
-                                    }
-                                    if (nextEntry.isDirectory()) {
-                                        file3.mkdirs();
-                                    } else {
-                                        File parentFile = file3.getParentFile();
-                                        if (parentFile != null && !parentFile.exists()) {
-                                            parentFile.mkdirs();
-                                        }
-                                        BufferedOutputStream bufferedOutputStream = new BufferedOutputStream(new FileOutputStream(file3), 32768);
-                                        while (true) {
-                                            try {
-                                                int read = zipInputStream.read(bArr);
-                                                if (read <= 0) {
-                                                    break;
-                                                } else {
-                                                    bufferedOutputStream.write(bArr, 0, read);
-                                                }
-                                            } finally {
-                                                IoUtils.closeQuietly(bufferedOutputStream);
-                                            }
-                                        }
-                                    }
-                                    zipInputStream.closeEntry();
-                                }
-                            } else {
-                                IoUtils.closeQuietly(zipInputStream);
-                                IoUtils.closeQuietly(inputStream);
-                                FileOutputStream fileOutputStream = new FileOutputStream(new File(file2, str2));
-                                try {
-                                    fileOutputStream.write(49);
-                                    IoUtils.closeQuietly(fileOutputStream);
-                                    deleteRec(file);
-                                    if (file2.renameTo(file)) {
-                                        return;
-                                    }
-                                    deleteRec(file2);
-                                    throw new IOException("Не удалось завершить распаковку голоса");
-                                } catch (Throwable th) {
-                                    IoUtils.closeQuietly(fileOutputStream);
-                                    throw th;
-                                }
-                            }
-                        } catch (IOException e) {
-                            e = e;
-                            inputStream2 = inputStream;
-                            try {
-                                deleteRec(file2);
-                                throw e;
-                            } catch (Throwable th2) {
-                                th = th2;
-                                inputStream = inputStream2;
-                                inputStream2 = zipInputStream;
-                                IoUtils.closeQuietly(inputStream2);
-                                IoUtils.closeQuietly(inputStream);
-                                throw th;
-                            }
-                        } catch (Throwable th3) {
-                            th = th3;
-                            inputStream2 = zipInputStream;
-                            IoUtils.closeQuietly(inputStream2);
-                            IoUtils.closeQuietly(inputStream);
-                            throw th;
+        public static void extractAssetZipIfNeeded(Context context, String assetPath, File destination, String markerName) throws IOException {
+            if (new File(destination, markerName).isFile()) return;
+            File parent = destination.getParentFile();
+            if (parent == null) throw new IOException("Не удалось определить каталог для модели");
+            if (!parent.exists() && !parent.mkdirs()) throw new IOException("Не удалось создать каталог: " + parent.getAbsolutePath());
+            File temporary = new File(parent, destination.getName() + ".tmp");
+            deleteRec(temporary);
+            if (!temporary.mkdirs()) throw new IOException("Не удалось создать папку для голоса: " + temporary.getName());
+            String root = temporary.getCanonicalPath() + File.separator;
+            try (InputStream input = context.getAssets().open(assetPath);
+                 ZipInputStream zip = new ZipInputStream(new BufferedInputStream(input, 32768))) {
+                ZipEntry entry;
+                byte[] buffer = new byte[32768];
+                while ((entry = zip.getNextEntry()) != null) {
+                    String name = entry.getName();
+                    if (name == null || name.isEmpty() || name.startsWith("/") || name.contains("..")) {
+                        zip.closeEntry();
+                        continue;
+                    }
+                    File outputFile = new File(temporary, name);
+                    if (!outputFile.getCanonicalPath().startsWith(root)) throw new IOException("Unsafe zip entry: " + name);
+                    if (entry.isDirectory()) {
+                        if (!outputFile.isDirectory() && !outputFile.mkdirs()) throw new IOException("Не удалось создать каталог модели");
+                    } else {
+                        File outputParent = outputFile.getParentFile();
+                        if (outputParent != null && !outputParent.exists() && !outputParent.mkdirs()) throw new IOException("Не удалось создать каталог модели");
+                        try (BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(outputFile), 32768)) {
+                            int count;
+                            while ((count = zip.read(buffer)) != -1) output.write(buffer, 0, count);
                         }
                     }
-                } catch (IOException e2) {
-                    e = e2;
-                    zipInputStream = null;
-                } catch (Throwable th4) {
-                    th = th4;
-                    IoUtils.closeQuietly(inputStream2);
-                    IoUtils.closeQuietly(inputStream);
-                    throw th;
+                    zip.closeEntry();
                 }
-            } catch (IOException e3) {
-                e = e3;
-                zipInputStream = null;
-            } catch (Throwable th5) {
-                th = th5;
-                inputStream = null;
+            } catch (IOException error) {
+                deleteRec(temporary);
+                throw error;
+            }
+            try (FileOutputStream marker = new FileOutputStream(new File(temporary, markerName))) {
+                marker.write('1');
+            } catch (IOException error) {
+                deleteRec(temporary);
+                throw error;
+            }
+            deleteRec(destination);
+            if (!temporary.renameTo(destination)) {
+                deleteRec(temporary);
+                throw new IOException("Не удалось завершить распаковку голоса");
             }
         }
 

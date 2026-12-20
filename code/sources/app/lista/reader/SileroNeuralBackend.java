@@ -442,7 +442,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
         OnnxTensor onnxTensor8;
         OnnxTensor onnxTensor9;
         AutoCloseable onnxTensor10;
-        OnnxTensor onnxTensor11;
+        AutoCloseable onnxTensor11;
         AutoCloseable onnxTensor12;
         AutoCloseable onnxTensor13;
         long j;
