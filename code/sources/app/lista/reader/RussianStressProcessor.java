@@ -699,6 +699,7 @@ public final class RussianStressProcessor {
         int i2 = 0;
         while (i2 < length) {
             char charAt = str.charAt(i2);
+            i = i2 + 1;
             if (isCyrillic(charAt)) {
                 int i3 = i2 + 1;
                 boolean z = false;
@@ -765,6 +766,7 @@ public final class RussianStressProcessor {
                     indexOf2 = length;
                 }
                 String substring = str2.substring(i4, indexOf2);
+                i = 0;
                 if (i4 == 0 && indexOf2 < length) {
                     if ("темно".equals(substring) || "желто".equals(substring) || "черно".equals(substring) || "тепло".equals(substring) || "пестро".equals(substring)) {
                         i = 2;
