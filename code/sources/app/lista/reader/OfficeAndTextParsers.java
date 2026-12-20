@@ -128,7 +128,7 @@ public final class OfficeAndTextParsers {
         Exception exc;
         InputStream inputStream;
         ZipFile zipFile2;
-        HashMap hashMap;
+        HashMap hashMap = new HashMap();
         String str2;
         int i;
         boolean z2;
@@ -154,15 +154,7 @@ public final class OfficeAndTextParsers {
                                     inputStream2.close();
                                 }
                             } finally {
-                                if (inputStream2 == null) {
-                                    throw th;
-                                }
-                                try {
-                                    inputStream2.close();
-                                    throw th;
-                                } catch (Throwable th2) {
-                                    th.addSuppressed(th2);
-                                }
+                                IoUtils.closeQuietly(inputStream2);
                             }
                         } catch (Exception unused) {
                         }
@@ -198,15 +190,7 @@ public final class OfficeAndTextParsers {
                                     inputStream.close();
                                 }
                             } finally {
-                                if (inputStream == null) {
-                                    throw th;
-                                }
-                                try {
-                                    inputStream.close();
-                                    throw th;
-                                } catch (Throwable th4) {
-                                    th.addSuppressed(th4);
-                                }
+                                IoUtils.closeQuietly(inputStream);
                             }
                         } catch (Exception unused2) {
                         }
@@ -638,7 +622,7 @@ public final class OfficeAndTextParsers {
         ZipFile zipFile3;
         int i3;
         String str5;
-        int parseInt;
+        int parseInt = -1;
         String str6;
         InputStream inputStream;
         BookModel bookModel = new BookModel();
@@ -1135,11 +1119,11 @@ public final class OfficeAndTextParsers {
     }
 
     public static String rtfToPlainText(String str) {
-        int i;
-        int i2;
-        int i3;
-        char c;
-        int i4;
+        int i = 0;
+        int i2 = 0;
+        int i3 = 0;
+        char c = 0;
+        int i4 = 0;
         Charset forName = Charset.forName("windows-1251");
         int i5 = 0;
         Matcher matcher = Pattern.compile("\\\\ansicpg(\\d+)").matcher(str.substring(0, Math.min(str.length(), 1024)));
