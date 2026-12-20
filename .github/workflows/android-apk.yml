@@ -55,7 +55,24 @@ jobs:
         run: bash scripts/prepare-android-build.sh
 
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon :app:assembleDebug > gradle-build.log 2>&1
+          result=$?
+          cat gradle-build.log
+          if [[ $result -ne 0 ]]; then
+            {
+              echo '### Gradle build failure (last 80 lines)'
+              echo '```text'
+              tail -n 80 gradle-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 20 gradle-build.log | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+          exit "$result"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
