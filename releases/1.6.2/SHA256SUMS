@@ -1,0 +1,11 @@
+# SHA-256 — Lista v1.6.2-pdf-ocr (собранный APK)
+# Сборка: cat Lista-v1.6.2-pdf-ocr.apk.part-* > Lista-v1.6.2-pdf-ocr.apk
+# Подпись: CN=Lista Rebuild (.keystore в app/keystore/), SHA-256 сертификата eee8ecc4432da51f1e5e606c3a19883199637740a06699e5c728d4d72e4ac72e
+63197dcc0c0caadb54b4820a492318d6f6a52e4ff1da2bb1aa60ccbeaecb2910  Lista-v1.6.2-pdf-ocr.apk
+# Части:
+9b5efe09d803ba2fa0d2425098988056e441b936506759b3d9c0941f44000538  Lista-v1.6.2-pdf-ocr.apk.part-00
+0ba417fe7105e95f44db8f6c6e83414158e6ac6a0ac42e48f93dd42b746bd425  Lista-v1.6.2-pdf-ocr.apk.part-01
+d44c8bb2e9d5fe9cf8c2bcbfaf43f366335c1db6efa16a41bbc4689d59b7623e  Lista-v1.6.2-pdf-ocr.apk.part-02
+12109c4026936eedd207ec918490dd7b1205b3bd641edef504a534b99a592aa5  Lista-v1.6.2-pdf-ocr.apk.part-03
+26842df23f8e75769df9ea46727fba3a9db53edea8b45c635da9b4b9874a1fa0  Lista-v1.6.2-pdf-ocr.apk.part-04
+170f1990090adbb7ddb3ab931f8e367bd5a3ffe5d3dbff5749b744a5d003c54b  Lista-v1.6.2-pdf-ocr.apk.part-05
