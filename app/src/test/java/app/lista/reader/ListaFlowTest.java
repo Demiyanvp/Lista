@@ -142,6 +142,36 @@ public class ListaFlowTest {
     }
 
     @Test
+    public void importAndOpenEpubFb2Docx() throws Exception {
+        // --- EPUB ---
+        File epub = copyResource("flow_test.epub", new File(ctx.getCacheDir(), "flow_test.epub"));
+        BookEngine.ImportOutcome epubOut = engine.importUri(Uri.fromFile(epub), 0, "", null);
+        assertNull("epub import error: " + epubOut.error, epubOut.error);
+        JSONObject openEpub = engine.openBookDescriptor(epubOut.bookId);
+        assertNotNull("epub: no book", openEpub.optJSONObject("book"));
+        assertTrue("epub: totalChars > 0", openEpub.optInt("totalChars", 0) > 0);
+
+        // --- FB2 (built by the app's own SampleBookProvider = guaranteed-valid FB2) ---
+        File fb2 = new File(ctx.getCacheDir(), "flow_sample.fb2");
+        try (OutputStream os = new FileOutputStream(fb2)) {
+            os.write(SampleBookProvider.buildSampleFb2Bytes());
+        }
+        BookEngine.ImportOutcome fb2Out = engine.importUri(Uri.fromFile(fb2), 0, "", null);
+        assertNull("fb2 import error: " + fb2Out.error, fb2Out.error);
+        JSONObject openFb2 = engine.openBookDescriptor(fb2Out.bookId);
+        assertNotNull("fb2: no book", openFb2.optJSONObject("book"));
+        assertTrue("fb2: totalChars > 0", openFb2.optInt("totalChars", 0) > 0);
+
+        // --- DOCX ---
+        File docx = copyResource("flow_test.docx", new File(ctx.getCacheDir(), "flow_test.docx"));
+        BookEngine.ImportOutcome docxOut = engine.importUri(Uri.fromFile(docx), 0, "", null);
+        assertNull("docx import error: " + docxOut.error, docxOut.error);
+        JSONObject openDocx = engine.openBookDescriptor(docxOut.bookId);
+        assertNotNull("docx: no book", openDocx.optJSONObject("book"));
+        assertTrue("docx: totalChars > 0", openDocx.optInt("totalChars", 0) > 0);
+    }
+
+    @Test
     public void dispatchRoutesEveryAction() {
         String[] actions = {
                 "deleteAllLibraryData", "getFootnote", "listHighlights", "getStorageUsage",

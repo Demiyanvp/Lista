@@ -72,5 +72,5 @@ dependencies {
 
 // Robolectric tests run heavy JVMs; cap heap so small CI/sandbox boxes do not OOM.
 tasks.withType(Test).configureEach {
-    maxHeapSize = '448m'
+    maxHeapSize = '384m'
 }
