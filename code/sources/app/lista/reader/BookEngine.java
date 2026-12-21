@@ -106,7 +106,7 @@ public class BookEngine {
             queryUriMeta = this.storage.queryUriMeta(uri);
             detectFormat = IoUtils.detectFormat(queryUriMeta.fileName, queryUriMeta.mimeType);
         } catch (Throwable th) {
-            this.db.logDiag("error", "import_failed", th.getClass().getSimpleName());
+            this.db.logDiag("error", "import_failed", th.getClass().getSimpleName() + ": " + th.getMessage());
             importOutcome3.error = th.getMessage() != null ? th.getMessage() : "Не удалось импортировать файл";
             return importOutcome3;
         }
@@ -389,7 +389,8 @@ public class BookEngine {
                 importErrorOutcome = importOutcome3;
             }
         }
-        this.db.logDiag("error", "import_failed", importFailure == null ? "ImportError" : importFailure.getClass().getSimpleName());
+        this.db.logDiag("error", "import_failed", importFailure == null
+                ? "ImportError" : importFailure.getClass().getSimpleName() + ": " + importFailure.getMessage());
         importErrorOutcome.error = importFailure != null && importFailure.getMessage() != null
                 ? importFailure.getMessage() : "Не удалось импортировать файл";
         return importErrorOutcome;

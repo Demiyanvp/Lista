@@ -276,7 +276,8 @@ public class MainActivity extends Activity {
                 if (consoleMessage == null || consoleMessage.messageLevel() != ConsoleMessage.MessageLevel.ERROR) {
                     return true;
                 }
-                MainActivity.this.db.logDiag("error", "js_error", "line=" + consoleMessage.lineNumber());
+                MainActivity.this.db.logDiag("error", "js_error",
+                        "line=" + consoleMessage.lineNumber() + " " + consoleMessage.message());
                 return true;
             }
         });

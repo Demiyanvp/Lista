@@ -43,7 +43,8 @@ public class ListaBridge {
                     JSONObject args = argsJson == null || argsJson.isEmpty() ? new JSONObject() : new JSONObject(argsJson);
                     response = IoUtils.okJson(ListaBridge.this.dispatch(action, args));
                 } catch (Throwable error) {
-                    ListaBridge.this.db.logDiag("error", "bridge_" + action, error.getClass().getSimpleName());
+                    ListaBridge.this.db.logDiag("error", "bridge_" + action,
+                            error.getClass().getSimpleName() + ": " + error.getMessage());
                     response = IoUtils.errJson(error.getMessage() != null ? error.getMessage() : "Ошибка выполнения");
                 }
                 ListaBridge.this.activity.evalJs("window.ListaApp && window.ListaApp.onBridgeReply(" + IoUtils.safeJsonString(callbackId) + ", " + response + ");");

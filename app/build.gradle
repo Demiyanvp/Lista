@@ -10,8 +10,8 @@ android {
         applicationId 'app.lista.reader.neural'
         minSdk 24
         targetSdk 33
-        versionCode 11
-        versionName '1.6.2-pdf-ocr'
+        versionCode 12
+        versionName '1.6.3-pdf-ocr'
     }
 
     // Stable debug keystore committed to the repo so every build (CI or local)
@@ -68,4 +68,9 @@ dependencies {
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
+}
+
+// Robolectric tests run heavy JVMs; cap heap so small CI/sandbox boxes do not OOM.
+tasks.withType(Test).configureEach {
+    maxHeapSize = '448m'
 }
