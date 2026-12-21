@@ -194,7 +194,8 @@ public class ListaFlowTest {
                 "clearDiagnostics", "getInitialState", "listBookmarks", "ttsTestSample",
                 "saveSettings", "saveHighlight", "cancelScanSession", "confirmScanImport",
                 "renameCollection", "estimateBackup", "deleteBook", "getChapter",
-                "deleteAllBookmarks", "getStats"
+                "deleteAllBookmarks", "getStats",
+                "ocrPdf", "deleteTranscript", "getTranscriptInfo", "getPdfPageText"
         };
         for (String action : actions) {
             try {

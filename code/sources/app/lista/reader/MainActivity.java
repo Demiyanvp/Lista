@@ -151,6 +151,12 @@ public class MainActivity extends Activity {
         PdfHandler pdfHandler = new PdfHandler();
         this.pdfHandler = pdfHandler;
         this.engine = new BookEngine(this.db, this.storage, pdfHandler, new PdfTextReader(this, pdfHandler));
+        this.engine.setEventListener(new BookEngine.EventListener() {
+            @Override
+            public void onEvent(String type, JSONObject payload) {
+                MainActivity.this.emitNativeEvent(type, payload);
+            }
+        });
         this.backupManager = new BackupManager(this, this.db, this.storage);
         char c = 3;
         this.bridgeExecutor = Executors.newFixedThreadPool(3);

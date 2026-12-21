@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,6 +42,16 @@ public class BookEngine {
         return t;
     });
     private final Set<String> pdfBuildAttempted = ConcurrentHashMap.newKeySet();
+
+    public interface EventListener {
+        void onEvent(String type, JSONObject payload);
+    }
+
+    private volatile EventListener eventListener;
+
+    public void setEventListener(EventListener listener) {
+        this.eventListener = listener;
+    }
 
     public static class ImportOutcome {
         public String bookId;
@@ -506,6 +517,7 @@ public class BookEngine {
                 // the background (schedulePdfTextBuild) so opening never blocks on
                 // it — this fixes the "infinite loading" spinner.
                 this.schedulePdfTextBuild(str, resolveReadableFile, bookJson.optString("fileName", "PDF"));
+                jSONObject.put("hasTranscript", TranscriptStore.exists(this.storage.getTranscriptsDir(), str));
                 if (pageCount != bookJson.optInt("totalUnits")) {
                     ContentValues contentValues = new ContentValues();
                     contentValues.put("total_units", Integer.valueOf(pageCount));
@@ -746,38 +758,241 @@ public class BookEngine {
     /**
      * Builds the PDF text model (embedded text extraction + OCR of image-only
      * pages) on a background thread after the book has already been opened as
-     * pages. The result is cached for search; failures are logged and remembered
-     * so the build is not restarted on every open (until the cache is invalidated).
+     * pages. A finished transcript is persisted (TranscriptStore) so recognition
+     * is never repeated; the OCR policy comes from the "ocrMode" setting
+     * (auto | ask | off) and "ask" emits a pdfText event with a time estimate.
      */
     private void schedulePdfTextBuild(final String bookId, final File file, final String fileName) {
+        schedulePdfBuild(bookId, file, fileName, false);
+    }
+
+    /** forceOcr=true runs recognition regardless of the ocrMode policy (menu action). */
+    private void schedulePdfBuild(final String bookId, final File file, final String fileName, final boolean forceOcr) {
         if (this.pdfTextReader == null) return;
         synchronized (this.cacheLock) {
-            if (bookId.equals(this.cachedBookId) && this.cachedModel != null) return;
+            if (!forceOcr && bookId.equals(this.cachedBookId) && this.cachedModel != null) return;
         }
-        if (!this.pdfBuildAttempted.add(bookId)) return;
+        if (forceOcr) {
+            this.pdfBuildAttempted.add(bookId);
+        } else if (!this.pdfBuildAttempted.add(bookId)) {
+            return;
+        }
         try {
             this.pdfTextExecutor.execute(new Runnable() {
                 @Override
                 public void run() {
-                    try {
-                        BookModel model = getPdfTextModel(bookId, file, fileName);
-                        if (model != null) {
-                            ContentValues cv = new ContentValues();
-                            cv.put("total_units", Integer.valueOf(model.getUnitCount()));
-                            cv.put("char_count", Integer.valueOf(model.totalChars));
-                            db.updateBookFields(bookId, cv);
-                            db.logDiag("info", "pdf_text_ready", "book=" + bookId + " chars=" + model.totalChars);
-                        } else {
-                            db.logDiag("info", "pdf_text_none", "book=" + bookId);
-                        }
-                    } catch (Throwable t) {
-                        db.logDiag("error", "pdf_text_failed", t.getClass().getSimpleName() + ": " + t.getMessage());
-                    }
+                    runPdfBuild(bookId, file, fileName, forceOcr);
                 }
             });
         } catch (Throwable t) {
             this.pdfBuildAttempted.remove(bookId);
         }
+    }
+
+    private void runPdfBuild(String bookId, File file, String fileName, boolean forceOcr) {
+        try {
+            //1. A saved transcript wins: instant, no re-recognition.
+            if (!forceOcr) {
+                JSONObject saved = TranscriptStore.load(this.storage.getTranscriptsDir(), bookId);
+                if (saved != null) {
+                    BookModel model = this.pdfTextReader.fromTranscript(saved);
+                    if (model != null) {
+                        cacheModel(bookId, file, model);
+                        syncPdfStats(bookId, model);
+                        emitPdfText(bookId, "ready", model, saved.optBoolean("ocr", false), true,0);
+                        return;
+                    }
+                }
+            }
+            // 2. Fast embedded-text pass (no OCR yet).
+            PdfTextReader.Extract extract = this.pdfTextReader.extractEmbedded(file);
+            if (extract == null) {
+                emitPdfTextError(bookId, "Не удалось прочитать PDF");
+                return;
+            }
+            String mode = forceOcr ? "auto" : this.db.getSetting("ocrMode", "ask");
+            boolean needOcr = extract.thinPages > 0;
+            boolean askPending = needOcr && "ask".equals(mode) && !forceOcr;
+            boolean doOcr = needOcr && (forceOcr || "auto".equals(mode));
+            BookModel model = this.pdfTextReader.assemble(file, bookId, fileName, extract, doOcr);
+            if (model == null) {
+                // Fully scanned document: with the "ask" policy show the choice dialog
+                if (askPending) {
+                    emitOcrAsk(bookId, extract);
+                    return;
+                }
+                emitPdfTextError(bookId, "Текст в PDF не найден");
+                return;
+            }
+            JSONObject transcript = this.pdfTextReader.toTranscript(model, bookId, doOcr);
+            try {
+                TranscriptStore.save(this.storage.getTranscriptsDir(), bookId, transcript);
+            } catch (IOException e) {
+                db.logDiag("error", "transcript_save_failed", e.getMessage());
+            }
+            cacheModel(bookId, file, model);
+            syncPdfStats(bookId, model);
+            emitPdfText(bookId, "ready", model, doOcr, false, extract.thinPages);
+            // Embedded text is usable already — offer OCR enrichment for the thin pages.
+            if (askPending) emitOcrAsk(bookId, extract);
+        } catch (Throwable t) {
+            this.db.logDiag("error", "pdf_text_failed", t.getClass().getSimpleName() + ": " + t.getMessage());
+            emitPdfTextError(bookId, t.getMessage());
+        } finally {
+            this.pdfBuildAttempted.remove(bookId);
+        }
+    }
+
+    private void cacheModel(String bookId, File file, BookModel model) {
+        synchronized (this.cacheLock) {
+            this.cachedBookId = bookId;
+            this.cachedMarkdownFlag = false;
+            this.cachedModel = model;
+            this.cachedFile = file;
+        }
+    }
+
+    private void syncPdfStats(String bookId, BookModel model) {
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("total_units", Integer.valueOf(model.getUnitCount()));
+            cv.put("char_count", Integer.valueOf(model.totalChars));
+            this.db.updateBookFields(bookId, cv);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void emitPdfText(String bookId, String status, BookModel model, boolean ocr, boolean fromDisk, int thinPages) {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("bookId", bookId);
+            ev.put("status", status);
+            ev.put("chars", model.totalChars);
+            ev.put("pages", model.pageTexts.size());
+            ev.put("ocr", ocr);
+            ev.put("fromDisk", fromDisk);
+            ev.put("thinPages", thinPages);
+            emitEvent(ev);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void emitPdfTextError(String bookId, String message) {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("bookId", bookId);
+            ev.put("status", "error");
+            ev.put("error", message == null ? "Ошибка обработки PDF" : message);
+            emitEvent(ev);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void emitEvent(JSONObject ev) {
+        EventListener l = this.eventListener;
+        if (l != null) l.onEvent("pdfText", ev);
+    }
+
+    /** ask-dialog payload: how many scanned pages and roughly how long OCR takes. */
+    private void emitOcrAsk(String bookId, PdfTextReader.Extract extract) {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("bookId", bookId);
+            ev.put("status", "ask");
+            ev.put("pageCount", extract.pageCount);
+            ev.put("thinPages", extract.thinPages);
+            ev.put("estSeconds", Math.max(5, extract.thinPages * 3));
+            emitEvent(ev);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ==================== Transcript actions (bridge) ====================
+
+    /** Explicit "recognize now" from the book menu / ask-dialog (runs regardless of ocrMode). */
+    public JSONObject startOcrTranscript(String bookId) throws Exception {
+        JSONObject bookJson = this.db.getBookJson(bookId);
+        if (bookJson == null) throw new IOException("Книга не найдена");
+        if (!"pdf".equals(bookJson.optString("format"))) throw new IOException("Распознавание доступно только для PDF");
+        if (TranscriptStore.exists(this.storage.getTranscriptsDir(), bookId)) {
+            JSONObject out = new JSONObject();
+            out.put("ok", true);
+            out.put("already", true);
+            return out;
+        }
+        File file = this.storage.resolveReadableFile(bookId);
+        schedulePdfBuild(bookId, file, bookJson.optString("fileName", "PDF"), true);
+        JSONObject out = new JSONObject();
+        out.put("ok", true);
+        out.put("started", true);
+        return out;
+    }
+
+    /** Deletes only the recognized text, keeping the book itself intact. */
+    public JSONObject deleteTranscript(String bookId) throws Exception {
+        boolean deleted = TranscriptStore.delete(this.storage.getTranscriptsDir(), bookId);
+        this.pdfBuildAttempted.remove(bookId);
+        invalidateCache(bookId);
+        JSONObject out = new JSONObject();
+        out.put("ok", deleted);
+        return out;
+    }
+
+    /** Status for the book menu: has transcript, size, and a rough OCR estimate. */
+    public JSONObject getTranscriptInfo(String bookId) throws Exception {
+        JSONObject bookJson = this.db.getBookJson(bookId);
+        if (bookJson == null) throw new IOException("Книга не найдена");
+        boolean has = TranscriptStore.exists(this.storage.getTranscriptsDir(), bookId);
+        JSONObject out = new JSONObject();
+        out.put("has", has);
+        out.put("format", bookJson.optString("format", ""));
+        int pages = Math.max(1, bookJson.optInt("totalUnits", 1));
+        out.put("estSeconds", Math.max(5, pages * 3));
+        if (has) {
+            JSONObject tr = TranscriptStore.load(this.storage.getTranscriptsDir(), bookId);
+            if (tr != null) {
+                out.put("chars", tr.optInt("chars", 0));
+                out.put("pages", tr.optInt("pageCount", tr.optJSONArray("pages") != null ? tr.optJSONArray("pages").length() : 0));
+                out.put("ocr", tr.optBoolean("ocr", false));
+                out.put("savedAt", tr.optLong("savedAt", 0));
+            }
+        }
+        return out;
+    }
+
+    /** Text + line boxes of one PDF page (0-based index) for TTS/overlay. */
+    public JSONObject getPdfPageText(String bookId, int pageIndex) throws Exception {
+        JSONObject out = new JSONObject();
+        BookModel model = null;
+        synchronized (this.cacheLock) {
+            if (bookId.equals(this.cachedBookId)) model = this.cachedModel;
+        }
+        if (model == null) {
+            JSONObject tr = TranscriptStore.load(this.storage.getTranscriptsDir(), bookId);
+            if (tr != null) model = this.pdfTextReader.fromTranscript(tr);
+        }
+        out.put("page", pageIndex);
+        if (model == null || pageIndex < 0 || pageIndex >= model.pageTexts.size()) {
+            out.put("text", "");
+            out.put("lines", new JSONArray());
+            return out;
+        }
+        out.put("text", model.pageTexts.get(pageIndex));
+        JSONArray lines = new JSONArray();
+        List<BookModel.LineBox> boxes = model.pageLines.get(pageIndex + 1);
+        if (boxes != null) {
+            for (BookModel.LineBox b : boxes) {
+                JSONObject o = new JSONObject();
+                o.put("t", b.text);
+                o.put("x", b.x);
+                o.put("y", b.y);
+                o.put("w", b.w);
+                o.put("h", b.h);
+                lines.put(o);
+            }
+        }
+        out.put("lines", lines);
+        return out;
     }
 
     private BookModel ensureReflowLoaded(String str) throws IOException {

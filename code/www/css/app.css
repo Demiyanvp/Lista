@@ -2575,6 +2575,32 @@ mark.lista-search-hit {
   transition: background 0.18s ease;
 }
 
+/* PDF: invisible line grid over the page image during TTS (see reader.js) */
+.pdf-line-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pdf-line-overlay .pdf-line {
+  position: absolute;
+  color: transparent;
+  font-size: 2px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+.pdf-line-overlay .pdf-line.tts-active-para {
+  background: var(--r-soft);
+  opacity: 0.8;
+  box-shadow: inset 0 0 0 1px var(--accent-text);
+}
+
 .chap-nav-banner {
   display: flex;
   justify-content: center;

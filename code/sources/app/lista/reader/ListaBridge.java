@@ -356,6 +356,34 @@ public class ListaBridge {
                 }
                 c = 65535;
                 break;
+            case -1022226700:
+                if (str.equals("ocrPdf")) {
+                    c = 42;
+                    break;
+                }
+                c = 65535;
+                break;
+            case 1044348865:
+                if (str.equals("deleteTranscript")) {
+                    c = 43;
+                    break;
+                }
+                c = 65535;
+                break;
+            case 802280058:
+                if (str.equals("getTranscriptInfo")) {
+                    c = 44;
+                    break;
+                }
+                c = 65535;
+                break;
+            case -1259502024:
+                if (str.equals("getPdfPageText")) {
+                    c = 45;
+                    break;
+                }
+                c = 65535;
+                break;
             default:
                 c = 65535;
                 break;
@@ -612,6 +640,14 @@ public class ListaBridge {
                 return jSONObject7;
             case ')':
                 return this.db.getStatsSummary();
+            case 42:
+                return this.engine.startOcrTranscript(jSONObject.optString("bookId"));
+            case 43:
+                return this.engine.deleteTranscript(jSONObject.optString("bookId"));
+            case 44:
+                return this.engine.getTranscriptInfo(jSONObject.optString("bookId"));
+            case 45:
+                return this.engine.getPdfPageText(jSONObject.optString("bookId"), jSONObject.optInt("page", -1));
             default:
                 throw new Exception("Неизвестный метод: " + str);
         }

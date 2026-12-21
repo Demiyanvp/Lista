@@ -10,8 +10,8 @@ android {
         applicationId 'app.lista.reader.neural'
         minSdk 24
         targetSdk 33
-        versionCode 13
-        versionName '1.6.4-pdf-ocr'
+        versionCode 14
+        versionName '1.6.5-pdf-tts'
     }
 
     // Stable debug keystore committed to the repo so every build (CI or local)

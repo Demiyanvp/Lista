@@ -68,6 +68,14 @@ public class BookStorage {
         return this.coversDir;
     }
 
+    public File getTranscriptsDir() {
+        return TranscriptStore.dirFor(this.context.getFilesDir());
+    }
+
+    public File getTranscriptFile(String bookId) {
+        return TranscriptStore.fileFor(this.context.getFilesDir(), bookId);
+    }
+
     public File getCoverFile(String str) {
         JSONObject bookJson = this.db.getBookJson(str);
         if (bookJson == null) {

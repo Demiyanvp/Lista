@@ -1021,11 +1021,63 @@
       +   '<button id="bdEdit" class="action-list-btn" type="button"><svg class="icon"><use href="#icon-edit"/></svg>Редактировать название и автора</button>'
       +   (!b.isMissing ? '<button id="bdRelinkAlt" class="action-list-btn" type="button"><svg class="icon"><use href="#icon-upload"/></svg>Заменить / перепривязать файл</button>' : '')
       +   '<button id="bdDelete" class="action-list-btn danger-opt" type="button"><svg class="icon"><use href="#icon-trash"/></svg>Удалить из библиотеки</button>'
-      + '</div>';
+      + '</div>'
+      + ((b.format || '').toLowerCase() === 'pdf'
+          ? '<div class="settings-heading" style="margin-top:10px">Текст PDF</div>'
+            + '<div class="sheet-actions-col" id="transcriptRow"></div>'
+          : '');
 
     openSheet('О книге', html, function (body) {
       var readBtn = body.querySelector('#bdRead');
       if (readBtn) readBtn.onclick = function () { closeSheet(); launchReader(b.id); };
+
+      // PDF transcript: status + recognize/delete actions (stored separately from the book)
+      var trRow = body.querySelector('#transcriptRow');
+      if (trRow) {
+        global.Bridge.call('getTranscriptInfo', { bookId: b.id }).then(function (info) {
+          if (!trRow || !document.contains(trRow)) return;
+          var estSec = (info && info.estSeconds) || 60;
+          var timeStr = estSec < 60 ? (estSec + ' сек') : (Math.ceil(estSec / 60) + ' мин');
+          if (info && info.has) {
+            var chars = Number(info.chars) || 0;
+            trRow.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:2px 2px 8px">✓ Расшифровка сохранена: '
+              + (chars > 1000 ? Math.round(chars / 1000) + ' тыс. символов' : chars + ' символов')
+              + ' · ' + (info.pages || 0) + ' стр.' + (info.ocr ? ' · сканы распознаны' : '')
+              + '</div>'
+              + '<button id="trDelBtn" class="action-list-btn danger-opt" type="button"><svg class="icon"><use href="#icon-trash"/></svg>Удалить расшифровку</button>';
+            var delBtn = trRow.querySelector('#trDelBtn');
+            if (delBtn) delBtn.onclick = function () {
+              var ch = '<p style="margin:0 0 14px;font-size:14px;line-height:1.55">Удалить текстовую расшифровку <strong>«' + esc(b.title) + '»</strong>? '
+                + 'Прослушивание и подсветка строк перестанут работать до повторного распознавания (≈ ' + timeStr + '). Сам PDF останется нетронутым.</p>'
+                + '<div class="sheet-actions-row">'
+                + '<button id="trCancel" class="btn btn-secondary" type="button">Отмена</button>'
+                + '<button id="trOk" class="btn btn-danger" type="button">Удалить</button>'
+                + '</div>';
+              openSheet('Удаление расшифровки', ch, function (cb) {
+                cb.querySelector('#trCancel').onclick = function () { openBookDetailSheet(b.id); };
+                cb.querySelector('#trOk').onclick = function () {
+                  global.Bridge.call('deleteTranscript', { bookId: b.id }).then(function () {
+                    closeSheet();
+                    showToast('Расшифровка удалена');
+                  });
+                };
+              });
+            };
+          } else {
+            trRow.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:2px 2px 8px">Расшифровки пока нет — распознание займёт ≈ ' + timeStr + '</div>'
+              + '<button id="trOcrBtn" class="action-list-btn" type="button"><svg class="icon"><use href="#icon-search"/></svg>Распознать текст (' + timeStr + ')</button>';
+            var ocrBtn = trRow.querySelector('#trOcrBtn');
+            if (ocrBtn) ocrBtn.onclick = function () {
+              global.Bridge.call('ocrPdf', { bookId: b.id }).then(function () {
+                closeSheet();
+                showToast('Распознавание запущено — через минуту книгу можно слушать');
+              }).catch(function (e) {
+                showToast((e && e.message) || 'Не удалось запустить распознавание');
+              });
+            };
+          }
+        }).catch(function () {});
+      }
 
       var favBtn = body.querySelector('#bdFav');
       if (favBtn) favBtn.onclick = function () {
@@ -1587,6 +1639,7 @@
     var root = $('tabMore');
     var s = state.settings;
     var storageMode = s.storageMode || 'hybrid';
+    var ocrMode = s.ocrMode || 'ask';
     var volKeys = s.volumeKeys !== '0';
     var volInv = s.volumeInvert === '1';
     var keepOn = s.keepScreenOn !== '0';
@@ -1619,6 +1672,13 @@
       +   radioRow('storageMode', 'hybrid', storageMode, 'Гибридный (рекомендуется)', 'Сначала постоянный доступ к исходнику; если источник не поддерживает его — локальная копия.')
       +   radioRow('storageMode', 'copy', storageMode, 'Всегда хранить копию', 'Книга доступна, даже если исходник переместить. Занимает память приложения.')
       +   radioRow('storageMode', 'link', storageMode, 'Только доступ к оригиналу', 'Не дублировать файлы. Источник должен поддерживать постоянное разрешение Android.')
+      + '</div>'
+
+      + '<div class="settings-heading">Распознавание текста PDF</div>'
+      + '<div class="settings-group">'
+      +   radioRow('ocrMode', 'ask', ocrMode, 'Спрашивать перед распознаванием', 'При открытии скана покажем примерное время и спросим, сканировать или нет')
+      +   radioRow('ocrMode', 'auto', ocrMode, 'Распознавать всегда', 'Страницы-сканы распознаются сразу после открытия — книгу можно сразу слушать')
+      +   radioRow('ocrMode', 'off', ocrMode, 'Не распознавать', 'Только текст, встроенный в PDF. Озвучка и поиск сканов будут недоступны')
       + '</div>'
 
       + '<div class="settings-heading">Управление и экран (Huawei Y9a / Android)</div>'
@@ -1685,6 +1745,16 @@
         state.settings.storageMode = this.value;
         global.Bridge.call('saveSettings', { storageMode: this.value }).then(function () {
           showToast('Режим применён к новым импортам');
+        });
+      };
+    }
+
+    var ocrRadios = root.querySelectorAll('input[name="ocrMode"]');
+    for (var oi = 0; oi < ocrRadios.length; oi++) {
+      ocrRadios[oi].onchange = function () {
+        state.settings.ocrMode = this.value;
+        global.Bridge.call('saveSettings', { ocrMode: this.value }).then(function () {
+          showToast('Режим распознавания PDF сохранён');
         });
       };
     }
@@ -2501,6 +2571,11 @@
     global.Bridge.on('tts', function (ev) {
       if (global.ListaReader && global.ListaReader.onTtsEvent) {
         global.ListaReader.onTtsEvent(ev);
+      }
+    });
+    global.Bridge.on('pdfText', function (ev) {
+      if (global.ListaReader && global.ListaReader.onPdfTextEvent) {
+        global.ListaReader.onPdfTextEvent(ev);
       }
     });
   }

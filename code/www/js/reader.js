@@ -111,6 +111,8 @@
     ttsSleepMode: 'off',  // 'off' | 'timer' | 'chapter'
     ttsSleepEnd: 0,
     ttsSleepInterval: null,
+    hasTranscript: false, // PDF: saved text transcript (embedded/OCR)
+    pdfLineCache: {},     // PDF: page index -> {lines, text} from getPdfPageText
 
     // Auto-scroll state
     autoActive: false,
@@ -337,6 +339,8 @@
       r.imagePages = desc.imagePages || [];
       r.bookmarks = desc.bookmarks || [];
       r.highlights = desc.highlights || [];
+      r.hasTranscript = !!desc.hasTranscript;
+      r.pdfLineCache = {};
 
       var fmt = (r.book.format || '').toLowerCase();
       var mdBtn = $('readerMdBtn');
@@ -347,9 +351,9 @@
         mdBtn.hidden = true;
       }
 
-      // TTS & search button availability
+      // TTS & search button availability (PDF speaks via its saved transcript)
       var isReflow = r.renderKind === 'reflow';
-      $('readerTtsBtn').style.opacity = isReflow ? '1' : '0.4';
+      $('readerTtsBtn').style.opacity = (isReflow || r.renderKind === 'pdf') ? '1' : '0.4';
       $('readerSearchBtn').hidden = !isReflow;
 
       $('readerHudTitle').textContent = r.book.title || 'Книга';
@@ -1511,6 +1515,7 @@
       +   miniSwitchRow('aaVol', 'Листать кнопками громкости', isSettingOn('volumeKeys', true))
       +   miniSwitchRow('aaKeep', 'Не выключать экран', isSettingOn('keepScreenOn', true))
       +   miniSwitchRow('aaMini', 'Нижняя строка статуса', isSettingOn('showMiniBar', true))
+      +   miniSwitchRow('aaFollow', 'Плавно листать за диктором при озвучке', isSettingOn('ttsFollow', true))
       + '</div>';
 
     global.ListaApp.openSheet('Вид и оформление', bodyHtml, function (body) {
@@ -1672,6 +1677,11 @@
         if (r.renderKind === 'reflow' && r.prefs.rMode === 'paged') {
           setTimeout(function () { layoutPagedColumns(r.unitProgress, false); }, 40);
         }
+      };
+      body.querySelector('#aaFollow').onchange = function () {
+        var v = this.checked ? '1' : '0';
+        global.ListaApp.state.settings.ttsFollow = v;
+        global.Bridge.call('saveSettings', { ttsFollow: v }).catch(function () {});
       };
     });
   }
@@ -2052,6 +2062,7 @@
   // ==================== TTS READ-ALOUD & SLEEP TIMER ====================
 
   function startTts(startFromVisible) {
+    if (r.renderKind === 'pdf') { startPdfTts(startFromVisible); return; }
     if (r.renderKind !== 'reflow') {
       toast('Озвучка доступна для текстовых книг (FB2, EPUB, DOCX, TXT, HTML)');
       return;
@@ -2107,8 +2118,118 @@
     global.Bridge.ttsStart(r.ttsTexts, startIdx, lang, r.prefs.rTtsRate, 1.0);
   }
 
+  /** PDF: read the current page from its saved transcript, one segment per line. */
+  function startPdfTts(startFromVisible) {
+    stopAutoScroll(true);
+    setHudVisible(false);
+    var page = r.unitIndex;
+    ensurePdfLines(page, function (lines, pageText) {
+      if (!r.open || r.unitIndex !== page) return;
+      r.ttsParas = [];
+      r.ttsTexts = [];
+      var visLines = [];
+      for (var i = 0; i < lines.length; i++) {
+        var txt = String((lines[i] && lines[i].t) || '').replace(/\s+/g, ' ').trim();
+        if (txt) visLines.push({ t: txt, x: lines[i].x, y: lines[i].y, w: lines[i].w, h: lines[i].h });
+      }
+      if (visLines.length) {
+        var ov = buildPdfLineOverlay(page, visLines);
+        for (var j = 0; j < visLines.length; j++) {
+          r.ttsTexts.push(visLines[j].t);
+          r.ttsParas.push(ov ? ov.children[j] : null);
+        }
+      } else if (pageText) {
+        // No line boxes — speak the page text; there is nothing to highlight.
+        var hid = document.getElementById('pdfTtsHidden');
+        if (!hid) {
+          hid = document.createElement('div');
+          hid.id = 'pdfTtsHidden';
+          hid.style.display = 'none';
+          document.body.appendChild(hid);
+        }
+        hid.innerHTML = '';
+        var parts = String(pageText).split(/\n+/);
+        for (var k = 0; k < parts.length; k++) {
+          var pt = parts[k].replace(/\s+/g, ' ').trim();
+          if (!pt) continue;
+          var span = document.createElement('span');
+          span.textContent = pt;
+          hid.appendChild(span);
+          r.ttsTexts.push(pt);
+          r.ttsParas.push(span);
+        }
+      } else {
+        toast(r.hasTranscript
+          ? 'На этой странице нет текста'
+          : 'Текст ещё распознаётся — повторите через минуту или распознайте книгу в меню', 3600);
+        return;
+      }
+      if (!r.ttsTexts.length) {
+        toast(r.hasTranscript ? 'На этой странице нет текста' : 'Текст ещё распознаётся — повторите через минуту', 3600);
+        return;
+      }
+      var wasActive = r.ttsActive;
+      r.ttsActive = true;
+      r.ttsPlaying = true;
+      if (!wasActive) r.ttsCollapsed = false;
+      r.ttsLoadingMsg = '';
+      r.ttsSpeaker = '';
+      r.ttsIndex = 0;
+      $('readerTtsBtn').classList.add('active');
+      $('ttsSpeedBtn').textContent = r.prefs.rTtsRate.toFixed(r.prefs.rTtsRate % 0.5 === 0 ? 1 : 2) + '×';
+      syncTtsChrome(true);
+      highlightTtsParagraph(0);
+      updateTtsUi();
+      var lang = (r.book && r.book.language) ? r.book.language : 'ru';
+      global.Bridge.ttsStart(r.ttsTexts, 0, lang, r.prefs.rTtsRate, 1.0);
+    });
+  }
+
+  function ensurePdfLines(page, cb) {
+    if (r.pdfLineCache[page]) {
+      cb(r.pdfLineCache[page].lines, r.pdfLineCache[page].text);
+      return;
+    }
+    global.Bridge.call('getPdfPageText', { bookId: r.bookId, page: page }).then(function (res) {
+      var entry = { lines: (res && res.lines) || [], text: (res && res.text) || '' };
+      r.pdfLineCache[page] = entry;
+      cb(entry.lines, entry.text);
+    }).catch(function () { cb([], ''); });
+  }
+
+  function buildPdfLineOverlay(page, lines) {
+    var box = document.querySelector('.media-page-box[data-page-idx="' + page + '"]')
+      || document.querySelector('.media-single-frame');
+    if (!box) return null;
+    clearPdfOverlays();
+    var ov = document.createElement('div');
+    ov.className = 'pdf-line-overlay';
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      var d = document.createElement('div');
+      d.className = 'pdf-line';
+      d.textContent = l.t || '';
+      d.style.left = ((l.x || 0) * 100) + '%';
+      d.style.top = ((l.y || 0) * 100) + '%';
+      d.style.width = Math.max(2, (l.w || 0.02) * 100) + '%';
+      d.style.height = Math.max(1.2, (l.h || 0.014) * 100) + '%';
+      ov.appendChild(d);
+    }
+    box.appendChild(ov);
+    return ov;
+  }
+
+  function clearPdfOverlays() {
+    var ovs = document.querySelectorAll('.pdf-line-overlay');
+    for (var i = 0; i < ovs.length; i++) {
+      var n = ovs[i].parentNode;
+      if (n) n.removeChild(ovs[i]);
+    }
+  }
+
   function stopTts(silent) {
     clearTtsHighlight();
+    if (r.renderKind === 'pdf') clearPdfOverlays();
     clearSleepTimer();
     r.ttsLoadingMsg = '';
     r.ttsSpeaker = '';
@@ -2136,7 +2257,12 @@
     var el = r.ttsParas[idx];
     if (el) {
       el.classList.add('tts-active-para');
-      scrollElementIntoPagedView(el);
+      if (r.renderKind === 'pdf') {
+        // Smooth follow for the page reader — switchable (ttsFollow setting).
+        if (r.prefs.rMode === 'scroll' && isSettingOn('ttsFollow', true)) scrollElementIntoPagedView(el);
+      } else {
+        scrollElementIntoPagedView(el);
+      }
     }
   }
 
@@ -2162,6 +2288,67 @@
         miniLbl.textContent = 'Пауза · ' + posStr;
       }
     }
+  }
+
+  /** BookEngine pdfText events: transcript ready / OCR question / error. */
+  function onPdfTextEvent(ev) {
+    if (!ev || !r.open || ev.bookId !== r.bookId) return;
+    if (ev.status === 'ready') {
+      r.hasTranscript = true;
+      r.pdfLineCache = {};
+      if (r.renderKind === 'pdf') {
+        var btn = $('readerTtsBtn');
+        if (btn) btn.style.opacity = '1';
+        // If TTS is on but this page has no segments yet (was spoken from nothing) — restart.
+        if (r.ttsActive && !r.ttsTexts.length) {
+          startPdfTts(false);
+        } else if (!r.ttsActive) {
+          ensurePdfLines(r.unitIndex, function () {}); // warm up current page for instant playback
+        }
+      }
+      if (!ev.fromDisk) toast('Текст распознан — можно слушать (кнопка «Вслух»)', 3400);
+    } else if (ev.status === 'ask') {
+      openOcrAskDialog(ev);
+    } else if (ev.status === 'error') {
+      toast(ev.error || 'Не удалось распознать текст PDF', 3600);
+    }
+  }
+
+  function openOcrAskDialog(ev) {
+    var secs = Number(ev.estSeconds) || Math.max(5, (ev.thinPages || 1) * 3);
+    var timeStr = secs < 60 ? ('≈ ' + secs + ' сек') : ('≈ ' + Math.ceil(secs / 60) + ' мин');
+    var html = '<p style="margin:0 0 8px;font-size:14px;line-height:1.55">В книге <strong>'
+      + esc(r.book && r.book.title ? r.book.title : 'PDF') + '</strong> страницы без текста (сканы). '
+      + 'Распознать их, чтобы можно было слушать книгу и читать по строкам?</p>'
+      + '<p style="margin:0 0 14px;font-size:13px;color:var(--muted)">Страниц к распознаванию: <strong>'
+      + (ev.thinPages || '—') + '</strong> из ' + (ev.pageCount || '—')
+      + ' · ориентировочное время: <strong>' + timeStr + '</strong></p>'
+      + '<div class="sheet-actions-col">'
+      + '<button id="ocrYes" class="btn btn-primary btn-block" type="button">Распознать (' + timeStr + ')</button>'
+      + '<button id="ocrNo" class="btn btn-secondary btn-block" type="button">Не сейчас</button>'
+      + '<button id="ocrNever" class="btn btn-secondary btn-block" type="button">Больше не спрашивать</button>'
+      + '</div>';
+    global.ListaApp.openSheet('Распознавание текста PDF', html, function (body) {
+      body.querySelector('#ocrYes').onclick = function () {
+        global.ListaApp.closeSheet();
+        global.Bridge.call('ocrPdf', { bookId: r.bookId }).then(function () {
+          toast('Распознавание запущено — текст появится через минуту…', 3200);
+        }).catch(function (e) {
+          toast((e && e.message) || 'Не удалось запустить распознавание', 3600);
+        });
+      };
+      body.querySelector('#ocrNo').onclick = function () {
+        global.ListaApp.closeSheet();
+      };
+      body.querySelector('#ocrNever').onclick = function () {
+        global.ListaApp.closeSheet();
+        global.Bridge.call('saveSettings', { ocrMode: 'off' }).catch(function () {});
+        try {
+          if (global.ListaApp.state) global.ListaApp.state.settings.ocrMode = 'off';
+        } catch (ignore) {}
+        toast('Распознавание PDF отключено в настройках');
+      };
+    });
   }
 
   function onTtsEvent(ev) {
@@ -2203,7 +2390,16 @@
         toast('Таймер сна: конец главы');
         return;
       }
-      if (r.unitIndex < r.chapters.length - 1) {
+      if (r.renderKind === 'pdf') {
+        // TTS speaks one page per chapter: advance to the next page and continue.
+        if (r.unitIndex < r.pageCount - 1) {
+          jumpToMediaPage(r.unitIndex + 1);
+          if (r.open && r.ttsActive) startPdfTts(false);
+        } else {
+          stopTts(true);
+          toast('Книга прочитана до конца');
+        }
+      } else if (r.unitIndex < r.chapters.length - 1) {
         loadChapter(r.unitIndex + 1, 0, false, function () {
           if (r.open && r.ttsActive) startTts(false);
         });
@@ -2997,6 +3193,7 @@
     close: close,
     onVolumeTurn: function (dir) { stepPage(dir === 'prev' ? -1 : 1); },
     onTtsEvent: onTtsEvent,
+    onPdfTextEvent: onPdfTextEvent,
     onPause: function () {
       flushSession(true, true);
       if (!(r.ttsActive && r.ttsPlaying)) {

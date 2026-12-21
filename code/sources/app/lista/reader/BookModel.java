@@ -31,6 +31,27 @@ public class BookModel {
     public final Map<String, String> anchorToChapter = new HashMap();
     public final List<ImagePage> imagePages = new ArrayList();
     public final Map<String, BinaryAsset> binaries = new HashMap();
+    /** PDF only: raw text per page (0-based index) for TTS over pages. */
+    public final List<String> pageTexts = new ArrayList();
+    /** PDF only: line boxes per page (1-based page number), normalized 0..1. */
+    public final Map<Integer, List<LineBox>> pageLines = new HashMap();
+
+    /** One recognized/extracted text line of a PDF page with normalized box. */
+    public static class LineBox {
+        public String text;
+        public float x;
+        public float y;
+        public float w;
+        public float h;
+
+        public LineBox(String text, float x, float y, float w, float h) {
+            this.text = text == null ? "" : text;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+        }
+    }
 
     public static class Chapter {
         public int charCount;

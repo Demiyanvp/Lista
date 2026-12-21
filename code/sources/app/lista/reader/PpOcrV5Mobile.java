@@ -89,32 +89,76 @@ public final class PpOcrV5Mobile implements AutoCloseable {
 
     /** Recognizes a rendered PDF page and returns text in approximate reading order. */
     public String recognize(Bitmap source) throws Exception {
-        if (source == null || source.getWidth() < 2 || source.getHeight() < 2) return "";
+        List<OcrLine> lines = recognizeLines(source);
+        StringBuilder text = new StringBuilder();
+        int previousY = -1;
+        for (OcrLine line : lines) {
+            if (previousY >= 0 && Math.abs(line.centerY - previousY) > Math.max(18, line.heightPx)) text.append('\n');
+            if (text.length() > 0 && text.charAt(text.length() - 1) != '\n') text.append(' ');
+            text.append(line.text);
+            previousY = line.centerY;
+        }
+        return text.toString().trim();
+    }
+
+    /** One detected text line with normalized (0..1) bounding box of the source bitmap. */
+    public static final class OcrLine {
+        public final String text;
+        public final float x;
+        public final float y;
+        public final float w;
+        public final float h;
+        public final int centerY;
+        public final int heightPx;
+
+        OcrLine(String text, float x, float y, float w, float h, int centerY, int heightPx) {
+            this.text = text;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+            this.centerY = centerY;
+            this.heightPx = heightPx;
+        }
+    }
+
+    /**
+     * Detects and recognizes every text line of a rendered page, preserving
+     * reading order and per-line bounding boxes (normalized to the bitmap).
+     * Used to build persistent transcripts that can highlight the line currently
+     * being read aloud directly over the page image.
+     */
+    public List<OcrLine> recognizeLines(Bitmap source) throws Exception {
+        List<OcrLine> out = new ArrayList<>();
+        if (source == null || source.getWidth() < 2 || source.getHeight() < 2) return out;
         float scale = Math.min(1f, DET_MAX_SIDE / (float) Math.max(source.getWidth(), source.getHeight()));
         int width = Math.max(32, ((int) (source.getWidth() * scale) / 32) * 32);
         int height = Math.max(32, ((int) (source.getHeight() * scale) / 32) * 32);
         Bitmap inputBitmap = Bitmap.createScaledBitmap(source, width, height, true);
         List<Box> boxes;
-        try { boxes = detect(inputBitmap, source.getWidth(), source.getHeight()); }
-        finally { if (inputBitmap != source && !inputBitmap.isRecycled()) inputBitmap.recycle(); }
+        try {
+            boxes = detect(inputBitmap, source.getWidth(), source.getHeight());
+        } finally {
+            if (inputBitmap != source && !inputBitmap.isRecycled()) inputBitmap.recycle();
+        }
         Collections.sort(boxes, new Comparator<Box>() {
             @Override public int compare(Box a, Box b) {
                 int line = Integer.compare(a.top / 16, b.top / 16);
                 return line != 0 ? line : Integer.compare(a.left, b.left);
             }
         });
-        StringBuilder text = new StringBuilder();
-        int previousY = -1;
+        float srcW = source.getWidth();
+        float srcH = source.getHeight();
         for (Box box : boxes) {
-            if (previousY >= 0 && Math.abs(box.centerY() - previousY) > Math.max(18, box.height() / 2)) text.append('\n');
             String line = recognizeCrop(source, box);
-            if (!line.isEmpty()) {
-                if (text.length() > 0 && text.charAt(text.length() - 1) != '\n') text.append(' ');
-                text.append(line);
-            }
-            previousY = box.centerY();
+            if (line.isEmpty()) continue;
+            out.add(new OcrLine(line,
+                    box.left / srcW, box.top / srcH,
+                    Math.max(0.005f, (box.right - box.left) / srcW),
+                    Math.max(0.004f, (box.bottom - box.top) / srcH),
+                    box.centerY(), box.height()));
         }
-        return text.toString().trim();
+        return out;
     }
 
     private List<Box> detect(Bitmap bitmap, int originalWidth, int originalHeight) throws Exception {
