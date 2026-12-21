@@ -282,374 +282,202 @@ public class BackupManager {
         Code decompiled incorrectly, please refer to instructions dump.
     */
     private JSONObject applyManifest(JSONObject jSONObject, Map<String, File> map, Map<String, File> map2) throws Exception {
-        String str;
-        HashMap hashMap;
-        String str2;
-        String str3;
-        String str4;
-        String str5;
-        int i;
-        int i2;
-        String str6;
-        HashMap hashMap2;
-        int i3;
-        int i4;
-        int i5;
-        JSONArray jSONArray;
-        String str7;
-        int i6;
-        String str8;
-        JSONArray jSONArray2;
-        int i7;
-        HashMap hashMap3;
-        int i8;
-        String str9;
-        String str10;
-        int i9;
-        String str11;
-        String str12 = "";
-        String str13 = "";
-        String str14 = "";
-        boolean z;
-        String str15;
-        JSONArray optJSONArray;
-        HashMap hashMap4;
-        JSONArray jSONArray3;
-        BackupManager backupManager = this;
-        Map<String, File> map3 = map;
-        Map<String, File> map4 = map2;
-        HashMap hashMap5 = new HashMap();
-        JSONArray listCollectionsJson = backupManager.db.listCollectionsJson();
-        HashMap hashMap6 = new HashMap();
-        int i10 = 0;
-        while (true) {
-            str = "id";
-            if (i10 >= listCollectionsJson.length()) {
-                break;
-            }
-            JSONObject jSONObject2 = listCollectionsJson.getJSONObject(i10);
-            hashMap6.put(jSONObject2.optString("name").toLowerCase(), jSONObject2.optString("id"));
-            i10++;
+        // --- collections: old id -> new id (reuse by name, else create) ---
+        HashMap<String, String> collectionIdMap = new HashMap<>();
+        HashMap<String, String> collectionsByName = new HashMap<>();
+        JSONArray existingCollections = this.db.listCollectionsJson();
+        for (int i = 0; i < existingCollections.length(); i++) {
+            JSONObject c = existingCollections.getJSONObject(i);
+            collectionsByName.put(c.optString("name").toLowerCase(), c.optString("id"));
         }
-        JSONArray optJSONArray2 = jSONObject.optJSONArray("collections");
-        String str16 = "sage";
-        String str17 = "color";
-        if (optJSONArray2 != null) {
-            int i11 = 0;
-            while (i11 < optJSONArray2.length()) {
-                JSONObject jSONObject3 = optJSONArray2.getJSONObject(i11);
-                String optString = jSONObject3.optString("id");
-                String trim = jSONObject3.optString("name", "").trim();
-                if (trim.isEmpty()) {
-                    jSONArray3 = optJSONArray2;
-                } else {
-                    jSONArray3 = optJSONArray2;
-                    String str18 = (String) hashMap6.get(trim.toLowerCase());
-                    if (str18 != null) {
-                        hashMap5.put(optString, str18);
-                    } else {
-                        JSONObject createCollection = backupManager.db.createCollection(trim, jSONObject3.optString("color", "sage"));
-                        if (createCollection != null) {
-                            hashMap5.put(optString, createCollection.optString("id"));
-                            hashMap6.put(trim.toLowerCase(), createCollection.optString("id"));
-                        }
+        JSONArray incomingCollections = jSONObject.optJSONArray("collections");
+        if (incomingCollections != null) {
+            for (int i = 0; i < incomingCollections.length(); i++) {
+                JSONObject c = incomingCollections.getJSONObject(i);
+                String oldId = c.optString("id");
+                String name = c.optString("name", "").trim();
+                if (name.isEmpty()) continue;
+                String mapped = collectionsByName.get(name.toLowerCase());
+                if (mapped == null) {
+                    JSONObject created = this.db.createCollection(name, c.optString("color", "sage"));
+                    if (created == null) continue;
+                    mapped = created.optString("id");
+                    collectionsByName.put(name.toLowerCase(), mapped);
+                }
+                collectionIdMap.put(oldId, mapped);
+            }
+        }
+
+        // --- books: insert new ones, refresh existing ones (fingerprint-aware) ---
+        HashMap<String, String> bookIdMap = new HashMap<>();
+        int booksImported = 0;
+        JSONArray incomingBooks = jSONObject.optJSONArray("books");
+        if (incomingBooks != null) {
+            for (int i = 0; i < incomingBooks.length(); i++) {
+                JSONObject b = incomingBooks.getJSONObject(i);
+                String oldId = b.optString("id", IoUtils.uuid());
+                String fingerprint = b.optString("fingerprint", "");
+                String newId = null;
+                boolean existingByFingerprint = false;
+                if (!fingerprint.isEmpty()) {
+                    String byFp = this.db.findBookIdByFingerprint(fingerprint);
+                    if (byFp != null) {
+                        newId = byFp;
+                        existingByFingerprint = true;
                     }
                 }
-                i11++;
-                optJSONArray2 = jSONArray3;
-            }
-        }
-        HashMap hashMap7 = new HashMap();
-        JSONArray optJSONArray3 = jSONObject.optJSONArray("books");
-        String str19 = "overallProgress";
-        if (optJSONArray3 != null) {
-            int i12 = 0;
-            int i13 = 0;
-            while (i12 < optJSONArray3.length()) {
-                JSONObject jSONObject4 = optJSONArray3.getJSONObject(i12);
-                String optString2 = jSONObject4.optString(str, IoUtils.uuid());
-                JSONArray jSONArray4 = optJSONArray3;
-                String str20 = str16;
-                String optString3 = jSONObject4.optString("fingerprint", "");
-                String str21 = str17;
-                String findBookIdByFingerprint = backupManager.db.findBookIdByFingerprint(optString3);
-                boolean z2 = findBookIdByFingerprint != null;
-                if (!z2) {
-                    findBookIdByFingerprint = backupManager.db.getBookJson(optString2) == null ? optString2 : IoUtils.uuid();
+                if (newId == null) {
+                    newId = this.db.getBookJson(oldId) == null ? oldId : IoUtils.uuid();
                 }
-                hashMap7.put(optString2, findBookIdByFingerprint);
-                String optString4 = jSONObject4.optString("format", "txt");
-                HashMap hashMap8 = hashMap7;
-                if (z2) {
-                    i8 = i12;
-                    JSONObject bookJson = backupManager.db.getBookJson(findBookIdByFingerprint);
-                    hashMap3 = hashMap5;
-                    if (bookJson != null) {
-                        String optString5 = bookJson.optString("localPath", "");
-                        String optString6 = bookJson.optString("storageMode", "link");
-                        i9 = bookJson.optBoolean("isMissing", true) ? 1 : 0;
-                        str10 = optString5;
-                        str9 = optString6;
-                        String optString7 = jSONObject4.optString("zipFile", "");
-                        if (map3 == null && !optString7.isEmpty() && map3.containsKey(optString7) && str10.isEmpty()) {
-                            str10 = backupManager.storage.writeBookBytesFromBackup(findBookIdByFingerprint, optString4, IoUtils.readFileBytes(map3.get(optString7), 31458304));
-                            str11 = "copy";
-                            i9 = 0;
-                        } else {
-                            str11 = str9;
-                        }
-                        String optString8 = jSONObject4.optString("zipCover", "");
-                        String saveCoverBytes = (map4 == null && !optString8.isEmpty() && map4.containsKey(optString8)) ? backupManager.storage.saveCoverBytes(findBookIdByFingerprint, IoUtils.readFileBytes(map4.get(optString8), 4194304)) : "";
-                        if (z2) {
-                            ContentValues contentValues = new ContentValues();
-                            contentValues.put(str, findBookIdByFingerprint);
-                            contentValues.put("fingerprint", optString3);
-                            contentValues.put("title", jSONObject4.optString("title", "Без названия"));
-                            str13 = str;
-                            contentValues.put("author", jSONObject4.optString("author", ""));
-                            contentValues.put("series", jSONObject4.optString("series", ""));
-                            str12 = findBookIdByFingerprint;
-                            str14 = str19;
-                            contentValues.put("series_index", Double.valueOf(jSONObject4.optDouble("seriesIndex", 0.0d)));
-                            contentValues.put("genres", jSONObject4.optString("genresText", ""));
-                            contentValues.put("description", jSONObject4.optString("description", ""));
-                            contentValues.put("language", jSONObject4.optString("language", "ru"));
-                            contentValues.put("publisher", jSONObject4.optString("publisher", ""));
-                            contentValues.put("pub_year", jSONObject4.optString("pubYear", ""));
-                            contentValues.put("format", optString4);
-                            contentValues.put("file_name", jSONObject4.optString("fileName", "book." + optString4));
-                            contentValues.put("file_size", Long.valueOf(jSONObject4.optLong("fileSize", 0L)));
-                            contentValues.put("mime_type", jSONObject4.optString("mimeType", ""));
-                            contentValues.put("storage_mode", str11);
-                            contentValues.put("local_path", str10);
-                            contentValues.put("source_uri", "");
-                            contentValues.put("source_folder", jSONObject4.optString("sourceFolder", ""));
-                            contentValues.put("cover_path", saveCoverBytes);
-                            contentValues.put("cover_color", jSONObject4.optString("coverColor", IoUtils.pickCoverColor(jSONObject4.optString("title"))));
-                            contentValues.put("total_units", Integer.valueOf(Math.max(1, jSONObject4.optInt("totalUnits", 1))));
-                            contentValues.put("char_count", Integer.valueOf(jSONObject4.optInt("charCount", 0)));
-                            contentValues.put("current_unit", Integer.valueOf(jSONObject4.optInt("currentUnit", 0)));
-                            contentValues.put("unit_progress", Double.valueOf(jSONObject4.optDouble("unitProgress", 0.0d)));
-                            contentValues.put("overall_progress", Double.valueOf(jSONObject4.optDouble(str14, 0.0d)));
-                            contentValues.put("status", jSONObject4.optString("status", "unread"));
-                            contentValues.put("favorite", Integer.valueOf(jSONObject4.optBoolean("favorite", false) ? 1 : 0));
-                            contentValues.put("rating", Integer.valueOf(jSONObject4.optInt("rating", 0)));
-                            contentValues.put("markdown_enabled", Integer.valueOf(jSONObject4.optBoolean("markdownEnabled", false) ? 1 : 0));
-                            contentValues.put("rtl_mode", Integer.valueOf(jSONObject4.optBoolean("rtlMode", false) ? 1 : 0));
-                            contentValues.put("added_at", Long.valueOf(jSONObject4.optLong("addedAt", System.currentTimeMillis())));
-                            contentValues.put("last_opened_at", Long.valueOf(jSONObject4.optLong("lastOpenedAt", 0L)));
-                            contentValues.put("finished_at", Long.valueOf(jSONObject4.optLong("finishedAt", 0L)));
-                            contentValues.put("total_read_sec", Integer.valueOf(jSONObject4.optInt("totalReadSec", 0)));
-                            contentValues.put("is_missing", Integer.valueOf(i9));
-                            backupManager = this;
-                            backupManager.db.upsertBook(contentValues);
-                            i13++;
-                        } else {
-                            str12 = findBookIdByFingerprint;
-                            str13 = str;
-                            str14 = str19;
-                            ContentValues contentValues2 = new ContentValues();
-                            if (str10.isEmpty()) {
-                                z = false;
-                            } else {
-                                contentValues2.put("local_path", str10);
-                                contentValues2.put("storage_mode", str11);
-                                z = false;
-                                contentValues2.put("is_missing", (Integer) 0);
-                            }
-                            if (!saveCoverBytes.isEmpty()) {
-                                contentValues2.put("cover_path", saveCoverBytes);
-                            }
-                            if (jSONObject4.optBoolean("favorite", z)) {
-                                contentValues2.put("favorite", (Integer) 1);
-                            }
-                            if (contentValues2.size() > 0) {
-                                str15 = str12;
-                                backupManager.db.updateBookFields(str15, contentValues2);
-                                optJSONArray = jSONObject4.optJSONArray("collectionIds");
-                                if (optJSONArray != null || optJSONArray.length() <= 0) {
-                                    hashMap4 = hashMap3;
-                                } else {
-                                    ArrayList arrayList = new ArrayList();
-                                    int i14 = 0;
-                                    while (i14 < optJSONArray.length()) {
-                                        HashMap hashMap9 = hashMap3;
-                                        String str22 = (String) hashMap9.get(optJSONArray.optString(i14));
-                                        if (str22 != null) {
-                                            arrayList.add(str22);
-                                        }
-                                        i14++;
-                                        hashMap3 = hashMap9;
-                                    }
-                                    hashMap4 = hashMap3;
-                                    if (!arrayList.isEmpty()) {
-                                        backupManager.db.setBookCollections(str15, arrayList);
-                                    }
-                                }
-                                i12 = i8 + 1;
-                                map3 = map;
-                                map4 = map2;
-                                hashMap5 = hashMap4;
-                                str19 = str14;
-                                optJSONArray3 = jSONArray4;
-                                str16 = str20;
-                                str17 = str21;
-                                str = str13;
-                                hashMap7 = hashMap8;
-                            }
-                        }
-                        str15 = str12;
-                        optJSONArray = jSONObject4.optJSONArray("collectionIds");
-                        if (optJSONArray != null) {
-                        }
-                        hashMap4 = hashMap3;
-                        i12 = i8 + 1;
-                        map3 = map;
-                        map4 = map2;
-                        hashMap5 = hashMap4;
-                        str19 = str14;
-                        optJSONArray3 = jSONArray4;
-                        str16 = str20;
-                        str17 = str21;
-                        str = str13;
-                        hashMap7 = hashMap8;
+                bookIdMap.put(oldId, newId);
+
+                String format = b.optString("format", "txt");
+                String localPath = "";
+                String storageMode = "link";
+                int isMissing = 1;
+                if (existingByFingerprint) {
+                    JSONObject current = this.db.getBookJson(newId);
+                    if (current != null) {
+                        localPath = current.optString("localPath", "");
+                        storageMode = current.optString("storageMode", "link");
+                        isMissing = current.optBoolean("isMissing", true) ? 1 : 0;
                     }
-                } else {
-                    hashMap3 = hashMap5;
-                    i8 = i12;
                 }
-                str9 = "link";
-                str10 = "";
-                i9 = 1;
-                String optString72 = jSONObject4.optString("zipFile", "");
-                if (map3 == null) {
+
+                String zipFile = b.optString("zipFile", "");
+                if (map != null && !zipFile.isEmpty() && localPath.isEmpty()) {
+                    File packed = map.get(zipFile);
+                    if (packed != null) {
+                        localPath = this.storage.writeBookBytesFromBackup(newId, format, IoUtils.readFileBytes(packed, 31458304));
+                        storageMode = "copy";
+                        isMissing = 0;
+                    }
                 }
-                str11 = str9;
-                String optString82 = jSONObject4.optString("zipCover", "");
-                if (map4 == null) {
+
+                String coverPath = "";
+                String zipCover = b.optString("zipCover", "");
+                if (map2 != null && !zipCover.isEmpty()) {
+                    File packedCover = map2.get(zipCover);
+                    if (packedCover != null) {
+                        coverPath = this.storage.saveCoverBytes(newId, IoUtils.readFileBytes(packedCover, 4194304));
+                    }
                 }
-                if (z2) {
+
+                ContentValues cv = new ContentValues();
+                cv.put("id", newId);
+                cv.put("fingerprint", fingerprint);
+                cv.put("title", b.optString("title", "Без названия"));
+                cv.put("author", b.optString("author", ""));
+                cv.put("series", b.optString("series", ""));
+                cv.put("series_index", b.optDouble("seriesIndex", 0.0d));
+                cv.put("genres", b.optString("genresText", ""));
+                cv.put("description", b.optString("description", ""));
+                cv.put("language", b.optString("language", "ru"));
+                cv.put("publisher", b.optString("publisher", ""));
+                cv.put("pub_year", b.optString("pubYear", ""));
+                cv.put("format", format);
+                cv.put("file_name", b.optString("fileName", "book." + format));
+                cv.put("file_size", b.optLong("fileSize", 0L));
+                cv.put("mime_type", b.optString("mimeType", ""));
+                cv.put("storage_mode", storageMode);
+                cv.put("local_path", localPath);
+                cv.put("source_uri", "");
+                cv.put("source_folder", b.optString("sourceFolder", ""));
+                cv.put("cover_path", coverPath);
+                cv.put("cover_color", b.optString("coverColor", IoUtils.pickCoverColor(b.optString("title"))));
+                cv.put("total_units", Math.max(1, b.optInt("totalUnits", 1)));
+                cv.put("char_count", b.optInt("charCount", 0));
+                cv.put("current_unit", b.optInt("currentUnit", 0));
+                cv.put("unit_progress", b.optDouble("unitProgress", 0.0d));
+                cv.put("overall_progress", b.optDouble("overallProgress", 0.0d));
+                cv.put("status", b.optString("status", "unread"));
+                cv.put("favorite", b.optBoolean("favorite", false) ? 1 : 0);
+                cv.put("rating", b.optInt("rating", 0));
+                cv.put("markdown_enabled", b.optBoolean("markdownEnabled", false) ? 1 : 0);
+                cv.put("rtl_mode", b.optBoolean("rtlMode", false) ? 1 : 0);
+                cv.put("added_at", b.optLong("addedAt", System.currentTimeMillis()));
+                cv.put("last_opened_at", b.optLong("lastOpenedAt", 0L));
+                cv.put("finished_at", b.optLong("finishedAt", 0L));
+                cv.put("total_read_sec", b.optInt("totalReadSec", 0));
+                cv.put("is_missing", isMissing);
+                this.db.upsertBook(cv);
+                booksImported++;
+
+                JSONArray collectionIds = b.optJSONArray("collectionIds");
+                if (collectionIds != null && collectionIds.length() > 0) {
+                    ArrayList<String> mapped = new ArrayList<>();
+                    for (int k = 0; k < collectionIds.length(); k++) {
+                        String mappedId = collectionIdMap.get(collectionIds.optString(k));
+                        if (mappedId != null) mapped.add(mappedId);
+                    }
+                    if (!mapped.isEmpty()) this.db.setBookCollections(newId, mapped);
                 }
-                str15 = str12;
-                optJSONArray = jSONObject4.optJSONArray("collectionIds");
-                if (optJSONArray != null) {
-                }
-                hashMap4 = hashMap3;
-                i12 = i8 + 1;
-                map3 = map;
-                map4 = map2;
-                hashMap5 = hashMap4;
-                str19 = str14;
-                optJSONArray3 = jSONArray4;
-                str16 = str20;
-                str17 = str21;
-                str = str13;
-                hashMap7 = hashMap8;
-            }
-            hashMap = hashMap7;
-            str2 = str16;
-            str3 = str17;
-            str4 = str;
-            str5 = str19;
-            i = i13;
-        } else {
-            hashMap = hashMap7;
-            str2 = "sage";
-            str3 = "color";
-            str4 = "id";
-            str5 = "overallProgress";
-            i = 0;
-        }
-        JSONArray optJSONArray4 = jSONObject.optJSONArray("bookmarks");
-        if (optJSONArray4 != null) {
-            int i15 = 0;
-            int i16 = 0;
-            while (i15 < optJSONArray4.length()) {
-                JSONObject jSONObject5 = optJSONArray4.getJSONObject(i15);
-                HashMap hashMap10 = hashMap;
-                String str23 = (String) hashMap10.get(jSONObject5.optString("bookId"));
-                if (str23 == null) {
-                    i7 = i;
-                    jSONArray2 = optJSONArray4;
-                    str8 = str4;
-                } else {
-                    str8 = str4;
-                    jSONArray2 = optJSONArray4;
-                    i7 = i;
-                    backupManager.db.addBookmark(jSONObject5.optString(str8), str23, jSONObject5.optInt("unitIndex", 0), jSONObject5.optDouble("unitProgress", 0.0d), jSONObject5.optDouble(str5, 0.0d), jSONObject5.optString("label", ""), jSONObject5.optString("excerpt", ""), jSONObject5.optLong("createdAt", System.currentTimeMillis()));
-                    i16++;
-                }
-                i15++;
-                optJSONArray4 = jSONArray2;
-                hashMap = hashMap10;
-                str4 = str8;
-                i = i7;
-            }
-            i2 = i;
-            str6 = str4;
-            hashMap2 = hashMap;
-            i3 = i16;
-        } else {
-            i2 = i;
-            str6 = str4;
-            hashMap2 = hashMap;
-            i3 = 0;
-        }
-        JSONArray optJSONArray5 = jSONObject.optJSONArray("highlights");
-        if (optJSONArray5 != null) {
-            int i17 = 0;
-            int i18 = 0;
-            while (i17 < optJSONArray5.length()) {
-                JSONObject jSONObject6 = optJSONArray5.getJSONObject(i17);
-                String str24 = (String) hashMap2.get(jSONObject6.optString("bookId"));
-                if (str24 == null) {
-                    jSONArray = optJSONArray5;
-                    i6 = i3;
-                    str7 = str2;
-                } else {
-                    jSONArray = optJSONArray5;
-                    str7 = str2;
-                    i6 = i3;
-                    backupManager.db.saveHighlight(jSONObject6.optString(str6), str24, jSONObject6.optInt("unitIndex", 0), jSONObject6.optString("unitTitle", ""), jSONObject6.optString("quote", ""), jSONObject6.optString("contextPrefix", ""), jSONObject6.optString("contextSuffix", ""), jSONObject6.optString("note", ""), jSONObject6.optString(str3, str7), jSONObject6.optDouble(str5, 0.0d), jSONObject6.optLong("createdAt", System.currentTimeMillis()));
-                    i18++;
-                }
-                i17++;
-                optJSONArray5 = jSONArray;
-                str2 = str7;
-                i3 = i6;
-            }
-            i4 = i3;
-            i5 = i18;
-        } else {
-            i4 = i3;
-            i5 = 0;
-        }
-        JSONArray optJSONArray6 = jSONObject.optJSONArray("sessions");
-        if (optJSONArray6 != null) {
-            for (int i19 = 0; i19 < optJSONArray6.length(); i19++) {
-                JSONObject jSONObject7 = optJSONArray6.getJSONObject(i19);
-                String str25 = (String) hashMap2.get(jSONObject7.optString("bookId"));
-                if (str25 == null) {
-                    str25 = jSONObject7.optString("bookId");
-                }
-                backupManager.db.importSessionRow(jSONObject7.optString("dayKey"), str25, jSONObject7.optInt("seconds", 0), jSONObject7.optInt("pagesTurned", 0), jSONObject7.optLong("updatedAt", System.currentTimeMillis()));
             }
         }
-        JSONObject optJSONObject = jSONObject.optJSONObject("settings");
-        if (optJSONObject != null) {
-            Iterator<String> keys = optJSONObject.keys();
+
+        // --- bookmarks ---
+        int bookmarksImported = 0;
+        JSONArray incomingBookmarks = jSONObject.optJSONArray("bookmarks");
+        if (incomingBookmarks != null) {
+            for (int i = 0; i < incomingBookmarks.length(); i++) {
+                JSONObject bm = incomingBookmarks.getJSONObject(i);
+                String bookId = bookIdMap.get(bm.optString("bookId"));
+                if (bookId == null) continue;
+                this.db.addBookmark(bm.optString("id"), bookId, bm.optInt("unitIndex", 0),
+                        bm.optDouble("unitProgress", 0.0d), bm.optDouble("overallProgress", 0.0d),
+                        bm.optString("label", ""), bm.optString("excerpt", ""),
+                        bm.optLong("createdAt", System.currentTimeMillis()));
+                bookmarksImported++;
+            }
+        }
+
+        // --- highlights ---
+        int highlightsImported = 0;
+        JSONArray incomingHighlights = jSONObject.optJSONArray("highlights");
+        if (incomingHighlights != null) {
+            for (int i = 0; i < incomingHighlights.length(); i++) {
+                JSONObject h = incomingHighlights.getJSONObject(i);
+                String bookId = bookIdMap.get(h.optString("bookId"));
+                if (bookId == null) continue;
+                this.db.saveHighlight(h.optString("id"), bookId, h.optInt("unitIndex", 0),
+                        h.optString("unitTitle", ""), h.optString("quote", ""),
+                        h.optString("contextPrefix", ""), h.optString("contextSuffix", ""),
+                        h.optString("note", ""), h.optString("color", "sage"),
+                        h.optDouble("overallProgress", 0.0d),
+                        h.optLong("createdAt", System.currentTimeMillis()));
+                highlightsImported++;
+            }
+        }
+
+        // --- reading sessions ---
+        JSONArray incomingSessions = jSONObject.optJSONArray("sessions");
+        if (incomingSessions != null) {
+            for (int i = 0; i < incomingSessions.length(); i++) {
+                JSONObject s = incomingSessions.getJSONObject(i);
+                String rawBookId = s.optString("bookId");
+                String bookId = bookIdMap.get(rawBookId);
+                if (bookId == null) bookId = rawBookId;
+                this.db.importSessionRow(s.optString("dayKey"), bookId, s.optInt("seconds", 0),
+                        s.optInt("pagesTurned", 0), s.optLong("updatedAt", System.currentTimeMillis()));
+            }
+        }
+
+        // --- settings ---
+        JSONObject settings = jSONObject.optJSONObject("settings");
+        if (settings != null) {
+            Iterator<String> keys = settings.keys();
             while (keys.hasNext()) {
-                String next = keys.next();
-                backupManager.db.setSetting(next, optJSONObject.optString(next, ""));
+                String key = keys.next();
+                this.db.setSetting(key, settings.optString(key, ""));
             }
         }
-        JSONObject jSONObject8 = new JSONObject();
-        int i20 = i2;
-        jSONObject8.put("booksImported", i20);
-        jSONObject8.put("bookmarksImported", i4);
-        jSONObject8.put("highlightsImported", i5);
-        backupManager.db.logDiag("info", "backup_imported", "books=" + i20);
-        return jSONObject8;
+
+        JSONObject result = new JSONObject();
+        result.put("booksImported", booksImported);
+        result.put("bookmarksImported", bookmarksImported);
+        result.put("highlightsImported", highlightsImported);
+        this.db.logDiag("info", "backup_imported", "books=" + booksImported);
+        return result;
     }
 
     /* JADX WARN: Removed duplicated region for block: B:25:0x00d8  */

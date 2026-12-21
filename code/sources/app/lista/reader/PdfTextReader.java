@@ -47,7 +47,7 @@ public final class PdfTextReader {
             }
             if (hasThinPage && PpOcrV5Mobile.isInstalled(appContext.getFilesDir())) {
                 try { ocr = new PpOcrV5Mobile(appContext.getFilesDir()); }
-                catch (Exception ignored) { ocr = null; }
+                catch (Throwable ignored) { ocr = null; }
                 if (ocr != null) {
                     for (int i = 0; i < pages.size(); i++) {
                         if (meaningfulChars(pages.get(i)) >= 24) continue;
@@ -59,7 +59,7 @@ public final class PdfTextReader {
                                 String embedded = pages.get(i);
                                 pages.set(i, embedded.isEmpty() ? recognized : embedded + "\n" + recognized);
                             }
-                        } catch (Exception ignored) {
+                        } catch (Throwable ignored) {
                             // Keep the embedded text / blank page; OCR failure must not block opening the PDF.
                         } finally {
                             if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
@@ -90,7 +90,7 @@ public final class PdfTextReader {
             if (model.chapters.isEmpty()) return null;
             model.recomputeStats();
             return model;
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
             return null;
         } finally {
             if (ocr != null) ocr.close();
