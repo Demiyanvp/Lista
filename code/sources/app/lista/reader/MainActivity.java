@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
         this.backupManager = new BackupManager(this, this.db, this.storage);
         char c = 3;
         this.bridgeExecutor = Executors.newFixedThreadPool(3);
-        this.importExecutor = Executors.newSingleThreadExecutor();
+        this.importExecutor = Executors.newFixedThreadPool(2);
         this.ttsController = new TtsController(this, this.db, new TtsController.Listener() { // from class: app.lista.reader.MainActivity.1
             @Override // app.lista.reader.TtsController.Listener
             public void onTtsEvent(JSONObject jSONObject) {

@@ -7,6 +7,8 @@ import android.os.ParcelFileDescriptor;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -14,7 +16,7 @@ import org.json.JSONObject;
 public class PdfHandler {
     private static final int MAX_RENDER_HEIGHT = 3200;
     private static final int MAX_RENDER_WIDTH = 2160;
-    private final Object lock = new Object();
+    private final ReentrantLock lock = new ReentrantLock();
     private String openBookId = null;
     private ParcelFileDescriptor pfd = null;
     private PdfRenderer renderer = null;
@@ -61,9 +63,22 @@ public class PdfHandler {
         }
     }
 
+    /** Acquires the renderer lock, failing with a clear error instead of hanging forever. */
+    private void lockOrThrow(String what) throws IOException {
+        try {
+            if (!this.lock.tryLock(20, TimeUnit.SECONDS)) {
+                throw new IOException("PDF-движок занят: " + what + " не завершилось за 20 секунд. Откройте книгу ещё раз.");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Операция с PDF прервана", e);
+        }
+    }
+
     public JSONObject openBook(String str, File file) throws IOException {
         JSONObject jSONObject;
-        synchronized (this.lock) {
+        lockOrThrow("открытие книги");
+        try {
             if (!str.equals(this.openBookId) || this.renderer == null) {
                 closeLocked();
                 ParcelFileDescriptor open = ParcelFileDescriptor.open(file, 268435456);
@@ -104,6 +119,8 @@ public class PdfHandler {
                 jSONObject.put("ratios", jSONArray);
             } catch (Exception unused) {
             }
+        } finally {
+            this.lock.unlock();
         }
         return jSONObject;
     }
@@ -122,7 +139,8 @@ public class PdfHandler {
 
     /** Render a page for offline OCR. The caller owns and must recycle the bitmap. */
     public Bitmap renderPageBitmap(String bookId, File file, int pageIndex, int targetWidth) throws IOException {
-        synchronized (this.lock) {
+        lockOrThrow("рендер страницы");
+        try {
             if (!bookId.equals(this.openBookId) || this.renderer == null) openBook(bookId, file);
             if (this.renderer == null || pageIndex < 0 || pageIndex >= this.renderer.getPageCount()) {
                 throw new IOException("Страница PDF не найдена");
@@ -144,22 +162,38 @@ public class PdfHandler {
             } finally {
                 page.close();
             }
+        } finally {
+            this.lock.unlock();
         }
     }
 
     public void closeIfMatches(String str) {
-        synchronized (this.lock) {
-            if (str != null) {
-                if (str.equals(this.openBookId)) {
-                    closeLocked();
+        try {
+            if (this.lock.tryLock(5, TimeUnit.SECONDS)) {
+                try {
+                    if (str != null && str.equals(this.openBookId)) {
+                        closeLocked();
+                    }
+                } finally {
+                    this.lock.unlock();
                 }
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
     public void close() {
-        synchronized (this.lock) {
-            closeLocked();
+        try {
+            if (this.lock.tryLock(5, TimeUnit.SECONDS)) {
+                try {
+                    closeLocked();
+                } finally {
+                    this.lock.unlock();
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

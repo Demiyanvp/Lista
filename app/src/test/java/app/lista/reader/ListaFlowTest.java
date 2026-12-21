@@ -113,17 +113,27 @@ public class ListaFlowTest {
         assertTrue("open txt: unexpected renderKind " + txtKind,
                 "reflow".equals(txtKind) || "text".equals(txtKind) || "markdown".equals(txtKind));
 
-        // --- open PDF ---
+        // --- open PDF: must reply immediately as pages (never block on text/OCR) ---
+        long openStart = System.currentTimeMillis();
         JSONObject openPdf = engine.openBookDescriptor(pdfOut.bookId);
+        long openMillis = System.currentTimeMillis() - openStart;
         assertNotNull("open pdf: no book", openPdf.optJSONObject("book"));
-        String pdfKind = openPdf.optString("renderKind", "");
-        assertTrue("open pdf: unexpected renderKind " + pdfKind,
-                "reflow".equals(pdfKind) || "pdf".equals(pdfKind));
-        if ("reflow".equals(pdfKind)) {
-            assertTrue("pdf reflow must expose chapters", openPdf.optJSONArray("chapters") != null);
-        } else {
-            assertTrue("pdf page mode must expose pageCount", openPdf.optInt("pageCount", 0) > 0);
+        assertEquals("pdf must open in page mode (not replaced by text)",
+                "pdf", openPdf.optString("renderKind", ""));
+        // Robolectric has no native PdfRenderer (pageCount may be 0 there);
+        // the reply shape is what matters — device renderer fills real counts.
+        assertTrue("pdf page mode must expose pageCount key", openPdf.has("pageCount"));
+        assertTrue("open pdf must not block on text extraction (took " + openMillis + "ms)",
+                openMillis < 10_000);
+
+        // Background text build must eventually enable search without blocking open.
+        boolean searchReady = false;
+        for (int attempt = 0; attempt < 40 && !searchReady; attempt++) {
+            Thread.sleep(250);
+            String hits = String.valueOf(engine.searchInBook(pdfOut.bookId, "тестовый"));
+            searchReady = hits.contains("hit") || (hits.length() > 4 && !hits.equals("[]"));
         }
+        assertTrue("background PDF text build must eventually serve search", searchReady);
 
         // --- progress round-trip (saveProgress -> getBook) ---
         db.saveProgress(txtOut.bookId, 1, 0.5, 0.25, false);

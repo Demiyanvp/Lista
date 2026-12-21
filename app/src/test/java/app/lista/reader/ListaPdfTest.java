@@ -74,24 +74,26 @@ public class ListaPdfTest {
     }
 
     @Test
-    public void pdfWithEmbeddedTextOpensAsReflowWithChapters() throws Exception {
+    public void pdfWithEmbeddedTextOpensFastAndExtractsInBackground() throws Exception {
         String id = importPdf("text_ru.pdf", "pdf-text-1", "text_ru.pdf");
 
+        long start = System.currentTimeMillis();
         JSONObject result = engine.openBookDescriptor(id);
+        long took = System.currentTimeMillis() - start;
         assertNotNull("open must return a payload", result);
-        assertEquals("PDF with embedded text must open in reflow mode",
-                "reflow", result.optString("renderKind"));
+        assertEquals("PDF must open as pages (never replaced by a text view)",
+                "pdf", result.optString("renderKind"));
+        assertTrue("open must not block on text extraction (took " + took + "ms)", took < 10_000);
 
-        JSONArray chapters = result.getJSONArray("chapters");
-        assertTrue("must produce at least one chapter, got " + chapters.length(),
-                chapters.length() > 0);
-        assertTrue("totalChars must be > 0", result.optInt("totalChars", 0) > 0);
-
-        // Chapter content must contain the actual extracted Russian text.
-        JSONObject chapter = engine.getChapterHtml(id, 0);
-        String html = chapter.optString("html", chapter.toString());
-        assertTrue("chapter must contain extracted text, got: " + html,
-                html.contains("тестовый документ") || html.contains("русским текстом"));
+        // Embedded text must still be extracted in the background so it can be
+        // searched (and later read aloud) without delaying the open.
+        String hits = "";
+        for (int i = 0; i < 40 && hits.length() < 4; i++) {
+            Thread.sleep(250);
+            hits = String.valueOf(engine.searchInBook(id, "тестовый"));
+        }
+        assertTrue("background extraction must make embedded text searchable, got: " + hits,
+                hits.length() > 4 && !hits.equals("[]"));
     }
 
     @Test

@@ -14,6 +14,10 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.Iterator;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -30,6 +34,13 @@ public class BookEngine {
     private boolean cachedMarkdownFlag = false;
     private BookModel cachedModel = null;
     private File cachedFile = null;
+    // Background PDF text extraction/OCR: keeps openBook fast (no infinite spinner).
+    private final ExecutorService pdfTextExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "pdf-text-build");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Set<String> pdfBuildAttempted = ConcurrentHashMap.newKeySet();
 
     public static class ImportOutcome {
         public String bookId;
@@ -491,36 +502,22 @@ public class BookEngine {
                 JSONObject openBook = this.pdfHandler.openBook(str, resolveReadableFile);
                 int pageCount = openBook.optInt("pageCount", 1);
                 str2 = "status";
-                BookModel readablePdf = getPdfTextModel(str, resolveReadableFile, bookJson.optString("fileName", "PDF"));
-                if (readablePdf != null) {
-                    if (readablePdf.getUnitCount() != bookJson.optInt("totalUnits") || readablePdf.totalChars != bookJson.optInt("charCount")) {
-                        ContentValues contentValues = new ContentValues();
-                        contentValues.put("total_units", Integer.valueOf(readablePdf.getUnitCount()));
-                        contentValues.put("char_count", Integer.valueOf(readablePdf.totalChars));
-                        this.db.updateBookFields(str, contentValues);
-                        bookJson.put("totalUnits", readablePdf.getUnitCount());
-                        bookJson.put("charCount", readablePdf.totalChars);
-                    }
-                    jSONObject.put("book", bookJson);
-                    jSONObject.put("renderKind", "reflow");
-                    jSONObject.put("toc", readablePdf.tocToJson());
-                    jSONObject.put("totalChars", readablePdf.totalChars);
-                    jSONObject.put("chapters", readablePdf.chapterMetaToJson());
-                    jSONObject.put("footnoteCount", 0);
-                } else {
-                    if (pageCount != bookJson.optInt("totalUnits")) {
-                        ContentValues contentValues = new ContentValues();
-                        contentValues.put("total_units", Integer.valueOf(pageCount));
-                        this.db.updateBookFields(str, contentValues);
-                        bookJson.put("totalUnits", pageCount);
-                    }
-                    jSONObject.put("book", bookJson);
-                    jSONObject.put("renderKind", "pdf");
-                    jSONObject.put("pageCount", pageCount);
-                    jSONObject.put("pageRatios", openBook.optJSONArray("ratios"));
-                    jSONObject.put("toc", new JSONArray());
-                    jSONObject.put("chapters", new JSONArray());
+                // PDF always opens as pages right away. Text extraction/OCR runs in
+                // the background (schedulePdfTextBuild) so opening never blocks on
+                // it — this fixes the "infinite loading" spinner.
+                this.schedulePdfTextBuild(str, resolveReadableFile, bookJson.optString("fileName", "PDF"));
+                if (pageCount != bookJson.optInt("totalUnits")) {
+                    ContentValues contentValues = new ContentValues();
+                    contentValues.put("total_units", Integer.valueOf(pageCount));
+                    this.db.updateBookFields(str, contentValues);
+                    bookJson.put("totalUnits", pageCount);
                 }
+                jSONObject.put("book", bookJson);
+                jSONObject.put("renderKind", "pdf");
+                jSONObject.put("pageCount", pageCount);
+                jSONObject.put("pageRatios", openBook.optJSONArray("ratios"));
+                jSONObject.put("toc", new JSONArray());
+                jSONObject.put("chapters", new JSONArray());
             } else {
                 str2 = "status";
                 BookModel orParseBook = getOrParseBook(str, resolveReadableFile, optString, bookJson.optString("fileName"), bookJson.optBoolean("markdownEnabled", "md".equals(optString)));
@@ -628,9 +625,23 @@ public class BookEngine {
 
     public JSONArray searchInBook(String str, String str2) throws IOException {
         JSONObject bookJson = this.db.getBookJson(str);
-        BookModel model = bookJson != null && "pdf".equals(bookJson.optString("format"))
-                ? getPdfTextModel(str, this.storage.resolveReadableFile(str), bookJson.optString("fileName", "PDF"))
-                : ensureReflowLoaded(str);
+        if (bookJson != null && "pdf".equals(bookJson.optString("format"))) {
+            // Never block the bridge on PDF text extraction/OCR: search the cached
+            // model when ready, otherwise kick a background build and return at once.
+            BookModel cached;
+            synchronized (this.cacheLock) {
+                cached = str.equals(this.cachedBookId) && this.cachedModel != null ? this.cachedModel : null;
+            }
+            if (cached == null) {
+                try {
+                    this.schedulePdfTextBuild(str, this.storage.resolveReadableFile(str), bookJson.optString("fileName", "PDF"));
+                } catch (Exception ignored) {
+                }
+                return new JSONArray();
+            }
+            return cached.search(str2, 80);
+        }
+        BookModel model = ensureReflowLoaded(str);
         return model == null ? new JSONArray() : model.search(str2, 80);
     }
 
@@ -709,6 +720,8 @@ public class BookEngine {
         } else {
             this.pdfHandler.close();
         }
+        // Allow a fresh background text build after any cache invalidation.
+        this.pdfBuildAttempted.clear();
     }
 
     private BookModel getPdfTextModel(String bookId, File file, String fileName) {
@@ -728,6 +741,43 @@ public class BookEngine {
             }
         }
         return model;
+    }
+
+    /**
+     * Builds the PDF text model (embedded text extraction + OCR of image-only
+     * pages) on a background thread after the book has already been opened as
+     * pages. The result is cached for search; failures are logged and remembered
+     * so the build is not restarted on every open (until the cache is invalidated).
+     */
+    private void schedulePdfTextBuild(final String bookId, final File file, final String fileName) {
+        if (this.pdfTextReader == null) return;
+        synchronized (this.cacheLock) {
+            if (bookId.equals(this.cachedBookId) && this.cachedModel != null) return;
+        }
+        if (!this.pdfBuildAttempted.add(bookId)) return;
+        try {
+            this.pdfTextExecutor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        BookModel model = getPdfTextModel(bookId, file, fileName);
+                        if (model != null) {
+                            ContentValues cv = new ContentValues();
+                            cv.put("total_units", Integer.valueOf(model.getUnitCount()));
+                            cv.put("char_count", Integer.valueOf(model.totalChars));
+                            db.updateBookFields(bookId, cv);
+                            db.logDiag("info", "pdf_text_ready", "book=" + bookId + " chars=" + model.totalChars);
+                        } else {
+                            db.logDiag("info", "pdf_text_none", "book=" + bookId);
+                        }
+                    } catch (Throwable t) {
+                        db.logDiag("error", "pdf_text_failed", t.getClass().getSimpleName() + ": " + t.getMessage());
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            this.pdfBuildAttempted.remove(bookId);
+        }
     }
 
     private BookModel ensureReflowLoaded(String str) throws IOException {
