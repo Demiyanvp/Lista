@@ -14,6 +14,11 @@ mkdir -p "$ROOT/app/src/main/assets" "$ROOT/app/src/main/jniLibs" "$ROOT/app/src
 cp -a "$BINARY_ROOT/assets/." "$ROOT/app/src/main/assets/"
 cp -a "$BINARY_ROOT/lib/." "$ROOT/app/src/main/jniLibs/"
 cp -a "$BINARY_ROOT/res/." "$ROOT/app/src/main/res/"
+# lista-binaries.zip carries the ORIGINAL APK's assets, including a historical
+# copy of www/. The maintained frontend lives in the repo (code/www) — overlay
+# it so JS/CSS edits actually reach the APK (otherwise only Java changes ship).
+rm -rf "$ROOT/app/src/main/assets/www"
+cp -a "$ROOT/code/www" "$ROOT/app/src/main/assets/www"
 # The extracted APK's res/*.xml files are compiled binary XML, not source XML.
 # The source app needs only the original PNG icons; provide theme/styles as XML separately.
 rm -rf "$ROOT/app/src/main/res/mipmap-anydpi-v26"
