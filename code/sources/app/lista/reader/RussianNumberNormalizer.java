@@ -909,14 +909,20 @@ public final class RussianNumberNormalizer {
                 String substring = str.substring(i, i2);
                 if ("sch".equals(substring)) {
                     sb.append("ш");
+                    i = i2;
+                    continue;
                 } else if ("tch".equals(substring)) {
                     sb.append("ч");
+                    i = i2;
+                    continue;
                 } else if ("ion".equals(substring) && i2 == length) {
                     sb.append("он");
+                    i = i2;
+                    continue;
                 }
-                i = i2;
             }
             i2 = i + 2;
+            int sbLenBefore = sb.length();
             if (i2 <= length) {
                 String substring2 = str.substring(i, i2);
                 if ("sh".equals(substring2)) {
@@ -956,7 +962,10 @@ public final class RussianNumberNormalizer {
                 } else if ("ng".equals(substring2)) {
                     sb.append("нг");
                 }
-                i = i2;
+                if (sb.length() != sbLenBefore) {
+                    i = i2;
+                    continue;
+                }
             }
             char charAt = str.charAt(i);
             int i3 = i + 1;

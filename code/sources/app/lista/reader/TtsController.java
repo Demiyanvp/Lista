@@ -533,6 +533,15 @@ public class TtsController {
                         str2 = ": " + message;
                     }
                     sb.append(str2);
+                    StackTraceElement[] frames = th.getStackTrace();
+                    if (frames.length > 0) {
+                        String cls = frames[0].getClassName();
+                        int dot = cls.lastIndexOf('.');
+                        sb.append(" [").append(dot >= 0 ? cls.substring(dot + 1) : cls)
+                          .append('.').append(frames[0].getMethodName())
+                          .append(':').append(frames[0].getLineNumber()).append(']');
+                    }
+                    TtsDiag.log("error", "tts_fail_stack", stackString(th));
                     ttsController.handleOfflineFailure(i2, sb.toString(), false);
                 }
             }
@@ -792,6 +801,23 @@ public class TtsController {
             throw ((Exception) th);
         }
         ttsController.drainActiveTrack(cancelCheck2);
+    }
+
+    private static String stackString(Throwable th) {
+        StringBuilder sb = new StringBuilder(th.toString());
+        StackTraceElement[] st = th.getStackTrace();
+        for (int i = 0; i < st.length && i < 25; i++) {
+            sb.append("\n at ").append(st[i]);
+        }
+        Throwable cause = th.getCause();
+        if (cause != null) {
+            sb.append("\n caused by ").append(cause);
+            StackTraceElement[] cst = cause.getStackTrace();
+            for (int i = 0; i < cst.length && i < 10; i++) {
+                sb.append("\n at ").append(cst[i]);
+            }
+        }
+        return sb.toString();
     }
 
     /* JADX INFO: Access modifiers changed from: private */

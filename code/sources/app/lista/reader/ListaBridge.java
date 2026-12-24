@@ -819,9 +819,23 @@ public class ListaBridge {
         try {
             this.tts.start(new JSONArray(str), i, str2, f, f2);
         } catch (Throwable th) {
-            TtsDiag.log("error", "tts_start_thrown", th.getClass().getSimpleName() + ": " + th.getMessage());
+            StringBuilder detail = new StringBuilder(th.getClass().getSimpleName());
+            if (th.getMessage() != null) {
+                detail.append(": ").append(th.getMessage());
+            }
+            StackTraceElement[] frames = th.getStackTrace();
+            if (frames.length > 0) {
+                detail.append(" [").append(frames[0].getClassName()).append('.')
+                      .append(frames[0].getMethodName()).append(':')
+                      .append(frames[0].getLineNumber()).append(']');
+            }
+            StringBuilder full = new StringBuilder(detail.toString());
+            for (int fi = 0; fi < frames.length && fi < 25; fi++) {
+                full.append("\n at ").append(frames[fi]);
+            }
+            TtsDiag.log("error", "tts_start_thrown", full.toString());
             try {
-                this.tts.emitError("Не удалось запустить озвучку: " + th);
+                this.tts.emitError("Не удалось запустить озвучку: " + detail);
             } catch (Throwable ignored) {
             }
         }

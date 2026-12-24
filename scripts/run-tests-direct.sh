@@ -39,6 +39,7 @@ else
   CLASSES="app.lista.reader.ListaTtsStartTest app.lista.reader.ListaBackupTest"
   CLASSES="$CLASSES app.lista.reader.ListaPdfTest app.lista.reader.ListaTranscriptTest"
   CLASSES="$CLASSES app.lista.reader.ListaFlowTest"
+  CLASSES="$CLASSES app.lista.reader.ListaSynthTextTest"
 fi
 # shellcheck disable=SC2086
 exec env MALLOC_ARENA_MAX=2 java -Xmx400m $OPENS -Djava.awt.headless=true \

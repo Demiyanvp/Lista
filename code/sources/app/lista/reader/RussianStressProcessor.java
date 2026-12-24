@@ -701,26 +701,19 @@ public final class RussianStressProcessor {
             char charAt = str.charAt(i2);
             i = i2 + 1;
             if (isCyrillic(charAt)) {
-                int i3 = i2 + 1;
                 boolean z = false;
-                do {
-                    i = i3;
-                    while (true) {
-                        if (i >= length) {
-                            break;
-                        }
-                        char charAt2 = str.charAt(i);
-                        if (!isCyrillic(charAt2)) {
-                            if (charAt2 != 769) {
-                                break;
-                            }
-                            i++;
-                            z = true;
-                        } else {
-                            i++;
-                        }
+                i = i2 + 1;
+                while (i < length) {
+                    char charAt2 = str.charAt(i);
+                    if (isCyrillic(charAt2)) {
+                        i++;
+                    } else if (charAt2 == 769) {
+                        i++;
+                        z = true;
+                    } else {
+                        break;
                     }
-                } while (isCyrillic(str.charAt(i3)));
+                }
                 arrayList.add(new Token(i2, i, str.substring(i2, i), true, false, z));
             } else if (charAt < '0' || charAt > '9') {
                 i2++;
