@@ -818,7 +818,12 @@ public class ListaBridge {
     public void ttsStart(String str, int i, String str2, float f, float f2) {
         try {
             this.tts.start(new JSONArray(str), i, str2, f, f2);
-        } catch (Exception unused) {
+        } catch (Throwable th) {
+            TtsDiag.log("error", "tts_start_thrown", th.getClass().getSimpleName() + ": " + th.getMessage());
+            try {
+                this.tts.emitError("Не удалось запустить озвучку: " + th);
+            } catch (Throwable ignored) {
+            }
         }
     }
 

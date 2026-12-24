@@ -56,6 +56,10 @@ public class TtsController {
     private volatile float rate = 1.0f;
     private volatile String langTag = "ru";
     private volatile boolean offlineBroken = false;
+    private final ListaDb diagDb;
+    private String lastDiagState = "";
+    private volatile boolean writeLogged = false;
+    private volatile boolean consumeLogged = false;
     private final AudioManager.OnAudioFocusChangeListener focusListener = new AudioManager.OnAudioFocusChangeListener() { // from class: app.lista.reader.TtsController.1
         @Override // android.media.AudioManager.OnAudioFocusChangeListener
         public void onAudioFocusChange(int i) {
@@ -112,6 +116,8 @@ public class TtsController {
         Context applicationContext = context.getApplicationContext();
         this.context = applicationContext;
         this.listener = listener;
+        this.diagDb = listaDb;
+        TtsDiag.attach(listaDb);
         this.audioManager = (AudioManager) applicationContext.getSystemService("audio");
         OfflineTtsBackend detectOfflineBackend = detectOfflineBackend(applicationContext);
         this.offlineBackend = detectOfflineBackend;
@@ -312,6 +318,7 @@ public class TtsController {
     }
 
     public synchronized void start(JSONArray jSONArray, int i, String str, float f, float f2) {
+        TtsDiag.log("info", "tts_start", "n=" + jSONArray.length() + " lang=" + str + " rate=" + f + " pitch=" + f2 + " mode=" + this.engineMode + " broken=" + this.offlineBroken);
         this.sampleMode = false;
         startInternal(jSONArray, i, str, f, f2);
     }
@@ -453,6 +460,7 @@ public class TtsController {
     }
 
     private void startOfflineLocked() {
+        TtsDiag.log("info", "tts_offline_enter", "token=" + this.sessionToken.get() + " voice=" + this.voiceId + " paras=" + this.paragraphs.size());
         final int incrementAndGet = this.sessionToken.incrementAndGet();
         final ArrayList arrayList = new ArrayList(this.paragraphs);
         final int i = this.currentIndex;
@@ -730,12 +738,29 @@ public class TtsController {
         });
         int i3 = -1;
         String str2 = "";
+        int stallTicks = 0;
         while (!cancelCheck.isCancelled()) {
             QueuedAudio queuedAudio = (QueuedAudio) arrayBlockingQueue.poll(120L, TimeUnit.MILLISECONDS);
-            if (queuedAudio != null) {
-                if (queuedAudio.isEnd || cancelCheck.isCancelled()) {
+            if (queuedAudio == null) {
+                stallTicks++;
+                if (stallTicks >= 250) {
+                    TtsDiag.log("error", "tts_stall", "no_chunk_30s lastPara=" + i3);
+                    ttsController = this;
+                    ttsController.sessionToken.incrementAndGet();
+                    ttsController.stopActiveTrackImmediate();
+                    ttsController.emitError("Нейросеть не отвечает: звук не пошёл 30 секунд. Откройте книгу заново и повторите.");
                     break;
                 }
+                continue;
+            }
+            stallTicks = 0;
+            if (!this.consumeLogged) {
+                this.consumeLogged = true;
+                TtsDiag.log("info", "tts_chunk_first", "para=" + queuedAudio.paraIndex + " samples=" + queuedAudio.samples.length + " rate=" + queuedAudio.sampleRate);
+            }
+            if (queuedAudio.isEnd || cancelCheck.isCancelled()) {
+                break;
+            }
                 if (i3 >= 0 && queuedAudio.paraIndex != i3) {
                     ttsController = this;
                     cancelCheck2 = cancelCheck;
@@ -754,9 +779,8 @@ public class TtsController {
                 ttsController.currentSpeaker = queuedAudio.speakerLabel;
                 i3 = queuedAudio.paraIndex;
                 str2 = queuedAudio.speakerLabel;
-                ttsController.emitState("playing", queuedAudio.paraIndex, "", "");
-                writePcmToTrack(queuedAudio.samples, queuedAudio.samples.length, queuedAudio.sampleRate, queuedAudio.pitchMul, cancelCheck);
-            }
+            ttsController.emitState("playing", queuedAudio.paraIndex, "", "");
+            writePcmToTrack(queuedAudio.samples, queuedAudio.samples.length, queuedAudio.sampleRate, queuedAudio.pitchMul, cancelCheck);
         }
         ttsController = this;
         cancelCheck2 = cancelCheck;
@@ -772,6 +796,7 @@ public class TtsController {
 
     /* JADX INFO: Access modifiers changed from: private */
     public void handleOfflineFailure(int i, String str, boolean z) {
+        TtsDiag.log("error", "tts_fail", "code=" + i + " fatal=" + z + " msg=" + str);
         synchronized (this) {
             if (this.sessionToken.get() != i) {
                 return;
@@ -825,14 +850,20 @@ public class TtsController {
             build2.play();
             this.activeTrack = build2;
             this.activeTrackRate = i;
+            TtsDiag.log("info", "tts_track_new", "rate=" + i + " buf=" + max + " state=" + build2.getState() + " play=" + build2.getPlayState());
             return build2;
         }
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public boolean writePcmToTrack(short[] sArr, int i, int i2, float f, OfflineTtsBackend.CancelCheck cancelCheck) {
+        if (!this.writeLogged) {
+            this.writeLogged = true;
+            TtsDiag.log("info", "tts_write_first", "samples=" + i + " rate=" + i2 + " pitch=" + f);
+        }
         AudioTrack ensureTrack = ensureTrack(i2);
         if (ensureTrack == null || cancelCheck.isCancelled()) {
+            TtsDiag.log("warn", "tts_write_reject", "track=" + (ensureTrack != null) + " cancelled=" + cancelCheck.isCancelled());
             return false;
         }
         if (Build.VERSION.SDK_INT >= 23) {
@@ -919,6 +950,7 @@ public class TtsController {
     }
 
     private void startSystemLocked() {
+        TtsDiag.log("warn", "tts_system_enter", "engine=" + this.engineMode + " broken=" + this.offlineBroken);
         ensureSysInit(new Runnable() { // from class: app.lista.reader.TtsController.7
             @Override // java.lang.Runnable
             public void run() {
@@ -1131,6 +1163,10 @@ public class TtsController {
 
     /* JADX INFO: Access modifiers changed from: private */
     public void emitState(String str, int i, String str2, String str3) {
+        if (!str.equals(this.lastDiagState)) {
+            this.lastDiagState = str;
+            TtsDiag.log("info", "tts_emit", str + " idx=" + i);
+        }
         if (this.listener == null) {
             return;
         }

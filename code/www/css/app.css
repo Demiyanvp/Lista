@@ -2578,7 +2578,10 @@ mark.lista-search-hit {
 /* PDF: invisible line grid over the page image during TTS (see reader.js) */
 .pdf-line-overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 3;
   pointer-events: none;
   overflow: hidden;
@@ -2586,19 +2589,43 @@ mark.lista-search-hit {
 
 .pdf-line-overlay .pdf-line {
   position: absolute;
+  box-sizing: border-box;
   color: transparent;
   font-size: 2px;
   line-height: 1;
   white-space: nowrap;
   overflow: hidden;
   border-radius: 4px;
-  transition: background 0.15s ease;
 }
 
+/* Active line: light read-through tint + accent bar so the text stays legible */
 .pdf-line-overlay .pdf-line.tts-active-para {
+  background: transparent;
+  box-shadow: none;
+}
+
+.pdf-line-overlay .pdf-line.tts-active-para::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: var(--r-soft);
-  opacity: 0.8;
-  box-shadow: inset 0 0 0 1px var(--accent-text);
+  opacity: 0.3;
+  border-radius: 4px;
+  transition: opacity 0.15s ease;
+}
+
+.pdf-line-overlay .pdf-line.tts-active-para::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent-text);
+  border-radius: 2px;
 }
 
 .chap-nav-banner {

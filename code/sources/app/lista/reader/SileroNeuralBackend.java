@@ -296,6 +296,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
         File file;
         File file2;
         synchronized (this.engineLock) {
+            TtsDiag.log("info", "tts_prep_enter", "loaded=" + (this.vocoderSession != null) + " voice=" + str);
             if (this.vocoderSession == null || this.acousticSession == null || this.stressEngine == null) {
                 if (this.context != null) {
                     cleanupLegacyNeuralDirLocked();
@@ -304,6 +305,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                     file2 = new File(file3, "data");
                     boolean z2 = !new File(file, MODELS_MARKER).isFile();
                     boolean isFile = !new File(file2, DATA_MARKER).isFile();
+                    TtsDiag.log("info", "tts_markers", "modelsMissing=" + z2 + " dataMissing=" + isFile);
                     if (z2 || isFile) {
                         long j = z2 ? 408944640L : 10485760L;
                         long usableSpace = this.context.getFilesDir().getUsableSpace();
@@ -311,9 +313,13 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                             throw new IOException("Недостаточно свободной памяти для распаковки нейросети Silero v5.6 (нужно ~390 МБ на время распаковки, свободно " + (usableSpace / 1048576) + " МБ).");
                         }
                     }
+                    long extractMark = System.currentTimeMillis();
                     OfflineTtsBackend.AssetHelper.extractAssetZipIfNeeded(this.context, ASSET_DATA_ZIP, file2, DATA_MARKER);
+                    TtsDiag.log("info", "tts_extract", "asset=" + ASSET_DATA_ZIP + " dt=" + (System.currentTimeMillis() - extractMark) + "ms");
                     if (z2) {
+                        extractMark = System.currentTimeMillis();
                         OfflineTtsBackend.AssetHelper.extractAssetZipIfNeeded(this.context, ASSET_MODELS_ZIP, file, ".extracted-tmp");
+                        TtsDiag.log("info", "tts_extract", "asset=" + ASSET_MODELS_ZIP + " dt=" + (System.currentTimeMillis() - extractMark) + "ms");
                         if (statusCallback != null) {
                             statusCallback.onStatus("Восстановление весов Silero v5.6 (1 раз)…");
                         }
@@ -336,6 +342,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                 if (statusCallback != null) {
                     statusCallback.onStatus("Загружаю нейросеть и словарь ударений…");
                 }
+                TtsDiag.log("info", "tts_load", "creating_sessions");
                 this.env = OrtEnvironment.getEnvironment();
                 SileroStressEngine sileroStressEngine = new SileroStressEngine(this.env);
                 this.stressEngine = sileroStressEngine;
@@ -349,6 +356,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                 } finally {
                     createLowMemOptions.close();
                 }
+                TtsDiag.log("info", "tts_sessions_ok", "dur=" + (this.durSession != null) + " pitch=" + (this.pitchSession != null) + " acoustic=" + (this.acousticSession != null) + " vocoder=" + (this.vocoderSession != null));
             }
         }
     }
@@ -1357,22 +1365,26 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
         String str = "COS";
         File file3 = new File(file2, "reconstruct.tsv");
         if (!file3.isFile()) {
+            TtsDiag.log("info", "tts_reconstruct", "no_tsv_skip");
             return;
         }
+        TtsDiag.log("info", "tts_reconstruct", "start");
         File file4 = new File(file2, "fp16_weights.bin");
         RandomAccessFile randomAccessFile = file4.isFile() ? new RandomAccessFile(file4, "r") : null;
         HashMap hashMap = new HashMap();
         try {
             BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(new FileInputStream(file3), StandardCharsets.UTF_8));
             try {
-                byte[] bArr = new byte[65536];
-                byte[] bArr2 = new byte[131072];
-                while (true) {
-                    String readLine = bufferedReader.readLine();
-                    if (readLine != null) {
-                        String trim = readLine.trim();
-                        if (!trim.isEmpty()) {
-                            String[] split = trim.split("\t");
+            byte[] bArr = new byte[65536];
+            byte[] bArr2 = new byte[131072];
+            int rows = 0;
+            while (true) {
+                String readLine = bufferedReader.readLine();
+                if (readLine != null) {
+                    String trim = readLine.trim();
+                    if (!trim.isEmpty()) {
+                        rows++;
+                        String[] split = trim.split("\t");
                             String str2 = split[TYPE_STATEMENT];
                             String str3 = split[TYPE_WH_QUESTION];
                             long parseLong = Long.parseLong(split[2]);
@@ -1385,6 +1397,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                             if (!str.equals(str2) && !"SIN".equals(str2)) {
                                 if ("FP16".equals(str2)) {
                                     if (randomAccessFile == null) {
+                                        TtsDiag.log("warn", "tts_reconstruct", "fp16_source_missing rows=" + rows);
                                         break;
                                     }
                                     int parseInt = Integer.parseInt(split[TYPE_ALTERNATIVE_QUESTION]);
@@ -1495,6 +1508,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                     } else {
                         File file9 = file3;
                         File file10 = file4;
+                        TtsDiag.log("info", "tts_reconstruct", "done rows=" + rows);
                         bufferedReader.close();
                         Iterator it = hashMap.values().iterator();
                         while (it.hasNext()) {
