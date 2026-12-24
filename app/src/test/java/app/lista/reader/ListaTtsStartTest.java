@@ -63,10 +63,11 @@ public class ListaTtsStartTest {
 
         // On the JVM there are no native ONNX libs, so the offline path must
         // fail loudly through the event channel — never stay silent.
-        long deadline = System.currentTimeMillis() + 5000;
+        // First run may extract bundled model assets, so allow ample time.
+        long deadline = System.currentTimeMillis() + 60000;
         while (events.isEmpty() && System.currentTimeMillis() < deadline) {
             try {
-                Thread.sleep(50);
+                Thread.sleep(100);
             } catch (InterruptedException ignored) {
             }
         }

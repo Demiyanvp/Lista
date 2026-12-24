@@ -38,7 +38,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
     private static final String ASSET_MODELS_ZIP = "silero/v5_6_ru.zip";
     private static final String DATA_MARKER = ".ready-silero-v5_6-data-v1";
     private static final Set<String> LEADING_FILLERS;
-    private static final String MODELS_MARKER = ".ready-silero-v5_6-models-v2";
+    private static final String MODELS_MARKER = ".ready-silero-v5_6-models-v3";
     public static final int SAMPLE_RATE = 48000;
     private static final Pattern SENT_SPLIT_RE;
     private static final int SOS_ID = 2;
@@ -318,13 +318,13 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                     TtsDiag.log("info", "tts_extract", "asset=" + ASSET_DATA_ZIP + " dt=" + (System.currentTimeMillis() - extractMark) + "ms");
                     if (z2) {
                         extractMark = System.currentTimeMillis();
-                        OfflineTtsBackend.AssetHelper.extractAssetZipIfNeeded(this.context, ASSET_MODELS_ZIP, file, ".extracted-tmp");
+                        OfflineTtsBackend.AssetHelper.extractAssetZipIfNeeded(this.context, ASSET_MODELS_ZIP, file, ".extracted-tmp-v3");
                         TtsDiag.log("info", "tts_extract", "asset=" + ASSET_MODELS_ZIP + " dt=" + (System.currentTimeMillis() - extractMark) + "ms");
                         if (statusCallback != null) {
                             statusCallback.onStatus("Восстановление весов Silero v5.6 (1 раз)…");
                         }
                         reconstructModelsIfNeeded(file);
-                        new File(file, ".extracted-tmp").delete();
+                        new File(file, ".extracted-tmp-v3").delete();
                         FileOutputStream fileOutputStream = new FileOutputStream(new File(file, MODELS_MARKER));
                         try {
                             fileOutputStream.write(49);
@@ -1426,6 +1426,7 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
                                         parseInt -= min;
                                         i = 8;
                                     }
+                                    continue;
                                 }
                                 file2 = file;
                                 file3 = file3;
