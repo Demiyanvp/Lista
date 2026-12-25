@@ -2204,15 +2204,19 @@
     clearPdfOverlays();
     var ov = document.createElement('div');
     ov.className = 'pdf-line-overlay';
+    // Pad every box outward so the tint rectangle's edge never slices
+    // through glyphs (OCR boxes hug the text too tightly).
+    var padX = 0.0025;
+    var padY = 0.005;
     for (var i = 0; i < lines.length; i++) {
       var l = lines[i];
       var d = document.createElement('div');
       d.className = 'pdf-line';
       d.textContent = l.t || '';
-      d.style.left = ((l.x || 0) * 100) + '%';
-      d.style.top = ((l.y || 0) * 100) + '%';
-      d.style.width = Math.max(2, (l.w || 0.02) * 100) + '%';
-      d.style.height = Math.max(1.2, (l.h || 0.014) * 100) + '%';
+      d.style.left = (((l.x || 0) - padX) * 100) + '%';
+      d.style.top = (((l.y || 0) - padY) * 100) + '%';
+      d.style.width = Math.max(2, ((l.w || 0.02) + padX * 2) * 100) + '%';
+      d.style.height = Math.max(1.2, ((l.h || 0.014) + padY * 2) * 100) + '%';
       ov.appendChild(d);
     }
     box.appendChild(ov);
