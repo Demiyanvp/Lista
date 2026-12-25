@@ -2681,13 +2681,56 @@ mark.lista-search-hit {
 
 /* TTS line veil: adapts to how the file is displayed — a light page gets a
    gentle darkening rectangle, the inverted (night) view gets a gentle
-   brightening one. Flat fill only, so overlapped text stays readable. */
+   brightening one. Flat fill only, so overlapped text stays readable.
+   --tts-veil-a is the opacity (0..1), driven by the settings slider. */
 .reader-media-wrap {
-  --tts-veil: rgba(8, 12, 18, 0.14);
+  --tts-veil-a: 0.14;
+  --tts-veil: rgba(8, 12, 18, var(--tts-veil-a));
 }
 
 .reader-media-wrap[data-pdf-filter="invert"] {
-  --tts-veil: rgba(255, 255, 255, 0.16);
+  --tts-veil: rgba(255, 255, 255, var(--tts-veil-a));
+}
+
+/* Settings sheet: live example for the veil-opacity slider (0–100%) */
+.aa-veil-prev {
+  margin-top: 8px;
+}
+.aa-veil-prev-page {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--r-line);
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 11px 13px;
+}
+.aa-veil-prev-page > span {
+  font-size: 13px;
+  color: #1c1c1c;
+}
+.aa-veil-prev-mask {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 6px;
+  bottom: 6px;
+  background: rgba(8, 12, 18, var(--tts-veil-a, 0.14));
+  pointer-events: none;
+}
+.aa-veil-prev-page.warm {
+  background: #f3e9d5;
+}
+.aa-veil-prev-page.warm > span {
+  color: #332a1a;
+}
+.aa-veil-prev-page.invert {
+  background: #141714;
+}
+.aa-veil-prev-page.invert > span {
+  color: #d8d8d8;
+}
+.aa-veil-prev-page.invert .aa-veil-prev-mask {
+  background: rgba(255, 255, 255, var(--tts-veil-a, 0.16));
 }
 
 .reader-media-wrap[data-pdf-filter="warm"] img {

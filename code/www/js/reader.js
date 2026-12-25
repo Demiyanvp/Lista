@@ -195,6 +195,22 @@
     global.Bridge.setKeepScreenOn(r.open && keepOn);
   }
 
+  /** TTS line-veil opacity in percent (0–100, default 14). */
+  function getTtsVeilPct() {
+    var st = (global.ListaApp && global.ListaApp.state && global.ListaApp.state.settings) || {};
+    var v = parseInt(st.ttsVeil, 10);
+    return isNaN(v) ? 14 : Math.max(0, Math.min(100, v));
+  }
+
+  function applyTtsVeil(pct) {
+    var mw = $('readerMediaWrap');
+    if (mw) {
+      var v = Math.max(0, Math.min(100, Number(pct)));
+      if (isNaN(v)) v = 14;
+      mw.style.setProperty('--tts-veil-a', (v / 100).toFixed(3));
+    }
+  }
+
   function applyThemeAndWarm() {
     var view = $('readerView');
     var t = THEME_META[r.prefs.rTheme] ? r.prefs.rTheme : 'light';
@@ -210,6 +226,7 @@
       var pf = r.renderKind === 'pdf' ? r.prefs.rPdfFilter : 'none';
       if (pf === 'none') mw.removeAttribute('data-pdf-filter');
       else mw.setAttribute('data-pdf-filter', pf);
+      applyTtsVeil(getTtsVeilPct());
     }
   }
 
@@ -1500,7 +1517,15 @@
         +   '<button class="seg-tab' + (p.rPdfFilter === 'invert' ? ' active' : '') + '" data-pf="invert" type="button">Ночной</button>'
         + '</div>'
         + '<div class="typo-row"><span class="typo-label">Масштаб</span>'
-        +   '<div class="stepper"><button id="aaZoomDec" type="button">−</button><span id="aaZoomVal">' + Math.round(r.mediaZoom * 100) + '%</span><button id="aaZoomInc" type="button">+</button></div></div>';
+        +   '<div class="stepper"><button id="aaZoomDec" type="button">−</button><span id="aaZoomVal">' + Math.round(r.mediaZoom * 100) + '%</span><button id="aaZoomInc" type="button">+</button></div></div>'
+        + '<div class="typo-row"><span class="typo-label">Подсветка строки</span>'
+        +   '<input id="aaVeil" class="range-input" type="range" min="0" max="100" value="' + getTtsVeilPct() + '">'
+        +   '<span id="aaVeilVal" class="typo-val">' + getTtsVeilPct() + '%</span></div>'
+        + '<div id="aaVeilPrev" class="aa-veil-prev">'
+        +   '<div id="aaVeilPrevPage" class="aa-veil-prev-page'
+        +     (p.rPdfFilter === 'invert' ? ' invert' : p.rPdfFilter === 'warm' ? ' warm' : '')
+        +     '"><span>Пример: строка текста под подсветкой</span><div class="aa-veil-prev-mask"></div></div>'
+        + '</div>';
     } else {
       var isRtl = !!(r.book && r.book.rtlMode);
       bodyHtml += '<div class="settings-heading" style="margin-top:10px">Комикс / Изображения</div>'
@@ -1630,6 +1655,23 @@
             for (var k = 0; k < pfBtns.length; k++) pfBtns[k].classList.toggle('active', pfBtns[k] === this);
             savePref({ rPdfFilter: val });
             applyThemeAndWarm();
+            var vpPage = body.querySelector('#aaVeilPrevPage');
+            if (vpPage) vpPage.className = 'aa-veil-prev-page' + (val === 'invert' ? ' invert' : val === 'warm' ? ' warm' : '');
+          };
+        }
+        // Veil-opacity slider with a live example (0–100%).
+        var veilEl = body.querySelector('#aaVeil');
+        if (veilEl) {
+          var veilVal = body.querySelector('#aaVeilVal');
+          var veilPrev = body.querySelector('#aaVeilPrev');
+          veilPrev.style.setProperty('--tts-veil-a', (getTtsVeilPct() / 100).toFixed(3));
+          veilEl.oninput = function () {
+            var v = Math.max(0, Math.min(100, parseInt(this.value, 10) || 0));
+            veilVal.textContent = v + '%';
+            veilPrev.style.setProperty('--tts-veil-a', (v / 100).toFixed(3));
+            applyTtsVeil(v);
+            if (global.ListaApp && global.ListaApp.state) global.ListaApp.state.settings.ttsVeil = String(v);
+            global.Bridge.call('saveSettings', { ttsVeil: String(v) }).catch(function () {});
           };
         }
         var rtlEl = body.querySelector('#aaRtl');
