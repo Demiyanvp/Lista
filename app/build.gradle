@@ -10,18 +10,24 @@ android {
         applicationId 'app.lista.reader.neural'
         minSdk 24
         targetSdk 33
-        versionCode 20
-        versionName '1.6.5-pdf-tts.7'
+        versionCode 21
+        versionName '1.6.6'
     }
 
-    // Stable debug keystore committed to the repo so every build (CI or local)
-    // signs with the SAME key and can be installed over the previous build.
+    // Public update-continuity signing key (certificate SHA-256
+    // eee8ecc4...ac72e): every build is signed with the same key so it can be
+    // installed over earlier Lista builds. This is NOT a security boundary;
+    // override via LISTA_KEYSTORE_PASSWORD / LISTA_KEY_PASSWORD / LISTA_KEYSTORE_FILE
+    // when moving to a private release key.
+    def keystoreFile = System.getenv('LISTA_KEYSTORE_FILE')
+    def storePass = System.getenv('LISTA_KEYSTORE_PASSWORD') ?: 'lista12345'
+    def keyPass = System.getenv('LISTA_KEY_PASSWORD') ?: storePass
     signingConfigs {
         stable {
-            storeFile file('keystore/lista-debug.keystore')
-            storePassword 'lista12345'
+            storeFile keystoreFile ? file(keystoreFile) : file('keystore/lista-debug.keystore')
+            storePassword storePass
             keyAlias 'lista'
-            keyPassword 'lista12345'
+            keyPassword keyPass
         }
     }
 
@@ -50,6 +56,14 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
+    // Neural TTS weights, OCR models and dictionaries are already compressed.
+    // Storing them uncompressed in the APK avoids a huge memory spike during
+    // packaging and lets Android read them directly via AssetManager without
+    // inflating a copy on every launch.
+    androidResources {
+        noCompress += ['zip', 'onnx', 'gz']
+    }
+
     packaging {
         jniLibs.useLegacyPackaging = true
         resources.excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*']
@@ -72,5 +86,7 @@ dependencies {
 
 // Robolectric tests run heavy JVMs; cap heap so small CI/sandbox boxes do not OOM.
 tasks.withType(Test).configureEach {
-    maxHeapSize = '384m'
+    maxHeapSize = '512m'
+    // Robolectric loads a large android-all-instrumented JAR; one JVM at a time.
+    maxParallelForks = 1
 }

@@ -1,13 +1,13 @@
-# Reconstructed/repacked APKs and Android build outputs
-*.apk
-app/build/
-
-# Binary payload restored by scripts/prepare-android-build.sh from lista-binaries parts
-app/src/main/assets/silero/
-app/src/main/assets/www/
-app/src/main/assets/ru/
-app/src/main/assets/com/
-app/src/main/jniLibs/
-app/src/main/res/mipmap-*
-app/src/main/res/drawable*
+# Gradle / Android build output
 .gradle/
+app/build/
+*.apk
+*.ap_
+*.dex
+*.class
+
+# Local IDE / SDK configuration
+.idea/
+*.iml
+local.properties
+.DS_Store

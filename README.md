@@ -1,99 +1,90 @@
-# Lista (reconstructed source drop)
+# Листа (Lista)
 
-This checkout contains split APK binary data and decompiled application sources, rather than the original Android Studio project. A minimal Gradle app module and GitHub Actions build workflow are included on this branch.
+**Листа** — полностью офлайн-читалка электронных книг для Android с нейросетевым озвучиванием текста. Книги, база данных, словари, модели распознавания речи и синтеза хранятся на устройстве; интернет не требуется ни для чтения, ни для озвучки, ни для OCR.
 
-## Reconstructing the supplied files
+Приложение рассчитано **в первую очередь на Android** (API 24 / Android 7.0+, только `arm64-v8a` из‑за нативных библиотек ONNX Runtime).
+
+## Возможности
+
+**Чтение и библиотека**
+- Форматы: EPUB, FB2 / FB2.ZIP, PDF (встроенный текст и сканы), DOCX, XLSX, PPTX, ODT, RTF, TXT, Markdown, HTML, CSV, CBZ.
+- Импорт через «Открыть с…» / «Поделиться» и из файлового менеджера, сохранение доступа к файлам (копия или ссылка), обложки.
+- Полки/коллекции, закладки, выделения с заметками, поиск по книге и по библиотеке, статистика чтения по дням, экспорт и восстановление бэкапа (ZIP/JSON).
+- Светлая и тёмная темы, настройка оформления, яркости, удержания экрана, ориентации, ползунок прозрачности подсветки строки.
+
+**Озвучка (TTS, без интернета)**
+- **Silero v5.6 RU** — основной нейродвижок: акустическая модель, вокодер и модель ударений ONNX, 48 кГц.
+- **sherpa-onnx** (KittenTTS Nano RU / Piper VITS) и **RHVoice 1.18.5** (Анна, Александр) — альтернативные встроенные движки; также доступен системный TTS.
+- Расстановка ударений, обработка «ё», нормализация чисел и дат в слова, разбиение диалогов на реплики с разными голосами по ролям, настройка скорости и тона.
+- Построчная озвучка PDF с подсветкой читаемой строки поверх страницы и опциональным автопрокручиванием за диктором.
+
+**PDF и OCR**
+- PDF открывается сразу постранично, без ожидания обработки; извлечение встроенного текста и OCR сканов выполняются в фоне.
+- Для сканов используется офлайн **PP-OCRv5 Mobile** (детектор + кириллический распознаватель, ONNX Runtime). Распознавание по запросу с оценкой времени; результат сохраняется как расшифровка рядом с книгой и переиспользуется при повторном открытии.
+- Если текста нет и OCR недоступен, остаётся просмотр страниц-изображений.
+
+## Установка
+
+1. Откройте вкладку **[Releases](../../releases)** и скачайте `Lista-<версия>.apk` (файл `.sha256` рядом — контрольная сумма).
+2. Разрешите установку из этого источника на Android и установите APK.
+
+APK подписывается постоянным ключом с тем же сертификатом, что и предыдущие сборки (`SHA-256: eee8ecc4432da51f1e5e606c3a19883199637740a06699e5c728d4d72e4ac72e`), поэтому обновление устанавливается поверх прежней версии без удаления данных. **Сборки из RAR-частей и «сборка на телефоне» больше не используются** — в релизе лежит готовый APK.
+
+> Первый запуск распаковывает встроенные модели TTS (десятки/сотни МБ) во внутреннюю память приложения; для комфортной работы нужно свободное место на устройстве. Все нативные библиотеки — только `arm64-v8a`.
+
+## Сборка из исходников
+
+Нужны JDK 17, Gradle 8.9, Android SDK platform 35 и build-tools 35.0.0. Все ресурсы, модели и `.so`-библиотеки уже лежат в репозитории — никаких архивов и скриптов восстановления не требуется.
 
 ```sh
-unzip -q lista-code.zip -d code
-cat lista-binaries.zip.part-* > /tmp/lista-binaries.zip
-unzip -t /tmp/lista-binaries.zip
-unzip -q /tmp/lista-binaries.zip -d /tmp/lista-binaries
+gradle --no-daemon :app:assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-The source archive is already unpacked under `code/`.
-
-To reconstruct the **original v1.6.0 APK** from its checked-in binary parts locally, run:
+Юнит-тесты (Robolectric, 19 тестов):
 
 ```sh
-bash scripts/reassemble-original-apk.sh
+gradle --no-daemon :app:testDebugUnitTest
 ```
 
-The script saves the reassembled APK payload as `Lista-v1.6.0-original.apk`. The split parts do not contain the original v2/v3 signing block or private signing key, so this payload must be signed before installation. GitHub Actions has a **Reassemble original APK** workflow that reassembles it, aligns it, signs it with a temporary debug key, and uploads `Lista-v1.6.0-repacked-debug.apk` as an artifact. This is the original v1.6.0 app payload, not a newly compiled build, so it does not include the PDF/OCR source changes. Because it has a different debug signature, it cannot update the official signed install; back up app data before uninstalling an existing copy.
-
-The separate **Android APK** workflow tries to compile the reconstructed/decompiled source and uploads a debug APK only if compilation succeeds. It includes added PDF text extraction and bundled PP-OCRv5 Mobile Cyrillic OCR weights; check the Actions run before treating a compiled APK as available. See [`PDF_OCR_SETUP.md`](PDF_OCR_SETUP.md) for build caveats, model provenance, and OCR limitations. A self-built/debug-signed APK cannot update the official install without its original signing key.
-
-## Integrity check and part assembly
-
-`SHA256SUMS` contains SHA-256 digests for every split part, for the assembled `lista-binaries.zip`, for `lista-code.zip`, and for the original `Lista-v1.6.0-Neural.apk` (provenance; the APK itself is not stored in the repo). Verify the parts and reassemble:
+Проверка подписи собранного APK:
 
 ```sh
-sha256sum -c SHA256SUMS --ignore-missing   # verify the checked-in parts
-bash assemble.sh                            # cat parts -> lista-binaries.zip -> binaries/
+$ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose \
+  app/build/outputs/apk/release/app-release.apk
 ```
 
-On Windows (PowerShell): `powershell -ExecutionPolicy Bypass -File assemble.ps1`.
+### Подпись
 
-## Release: Lista v1.6.5-pdf-tts
+В `app/keystore/lista-debug.keystore` лежит **публичный ключ преемственности подписи**: он нужен только для того, чтобы новые сборки обновляли уже установленное приложение, и не защищает от подмены. Для собственного приватного ключа задайте переменные окружения `LISTA_KEYSTORE_FILE`, `LISTA_KEYSTORE_PASSWORD`, `LISTA_KEY_PASSWORD` (алиас ключа — `lista`).
 
-Готовый APK — в [`releases/1.6.5/`](releases/1.6.5/): RAR-тома
-`Lista-v1.6.5-pdf-tts.apk.part1.rar` … (по ≤20 МБ) + `SHA256SUMS`,
-собираются приложением RAR прямо на телефоне (открыть `part1.rar` → «Извлечь»).
+### Автоматический релиз
 
-Что сделано в этой версии (поверх v1.6.4):
+Workflow [`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml) при пуше в `main`, теге `v*` или ручном запуске прогоняет тесты, собирает `assembleRelease`, проверяет подпись `apksigner`, считает SHA-256 и публикует готовый APK как **GitHub Release** (права `contents: write` выдаются встроенным `GITHUB_TOKEN`, отдельный токен не нужен).
 
-- **Распознавание по выбору с оценкой времени**: при открытии PDF-скана
-  диалог показывает, сколько страниц без текста и сколько займёт
-  распознавание (≈3 с/стр.), с кнопками «Распознать / Не сейчас / Больше не
-  спрашивать». Режим в настройках: спрашивать / распознавать всегда / не
-  распознавать (`ocrMode`).
-- **Текстовая расшифровка сохраняется** рядом с книгой (JSON в
-  `filesDir/transcripts/`): повторное открытие мгновенно читает готовый
-  текст, OCR не выполняется заново. Удаление расшифровки — отдельным
-  действием из карточки книги («Текст PDF»); сам PDF не затрагивается.
-- **Озвучка PDF-книг (кнопка «Вслух»)**: страница читается построчно из
-  расшифровки; постраничное листание вручную отключать не нужно — конец
-  страницы сам переходит к следующей.
-- **Подсветка строк поверх страницы**: во время озвучки читаемая строка
-  подсвечивается прямо на изображении PDF (координаты из распознавания /
-  встроенного текста). Включается/выключается переключателем
-  «Плавно листать за диктором при озвучке» в настройках чтения; без него
-  страница остаётся неподвижной для свободного осмотра.
+## Структура проекта
 
-Тесты (Robolectric): **14/14** — прежние 9 (бэкап, импорт форматов,
-фоновое извлечение PDF, маршрутизация всех 46 действий моста) + 5 новых
-(круговой цикл расшифровки, сериализация строк-боксов, getTranscriptInfo /
-getPdfPageText / deleteTranscript, ошибки отсутствующей книги, полный
-конвейер extract→assemble→transcript).
+```text
+app/
+  build.gradle                  конфигурация модуля, версия, подпись
+  keystore/                     ключ преемственности подписи
+  src/main/assets/              модели Silero, PP-OCRv5, словари, WebView-интерфейс (www/)
+  src/main/jniLibs/arm64-v8a/   libonnxruntime.so, libonnxruntime4j_jni.so
+  src/main/res/                 иконки, тема, имя приложения
+  src/test/                     Robolectric-тесты и тестовые файлы книг
+code/
+  AndroidManifest.xml
+  sources/app/lista/reader/     ядро: парсеры, БД, движок чтения, TTS, PDF/OCR, JS-мост
+  sources/ai/onnxruntime/       Java-API ONNX Runtime
+  sources/com/...               Java-API RHVoice и sherpa-onnx
+  www/                          исходники WebView-интерфейса (HTML/CSS/JS)
+docs/                           архитектура и детали PDF/OCR
+```
 
-Сборка этой версии: versionCode 14, versionName `1.6.5-pdf-tts`, arm64-v8a.
+Интерфейс — WebView (SPA на HTML/CSS/JS), нативная часть — Java-бэкенд с `@JavascriptInterface`-мостом (`ListaBridge`), данные — SQLite (`ListaDb`). Подробности — в [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) и [`docs/PDF_OCR.md`](docs/PDF_OCR.md).
 
-## Release: Lista v1.6.4-pdf-ocr
+## Происхождение кода
 
-Готовый APK — в [`releases/1.6.4/`](releases/1.6.4/): RAR-тома
-`Lista-v1.6.4-pdf-ocr.apk.part1.rar` … `part6.rar` (по ≤20 МБ) + `SHA256SUMS`.
-Тома собираются **приложением RAR прямо на телефоне** (открыть `part1.rar` →
-«Извлечь»); на компьютере — тем же RAR/7-Zip.
+Основа проекта восстановлена декомпиляцией исходного APK v1.6.0 (`jadx`), после чего в ней были исправлены ошибки декомпиляции, добавлены PDF/OCR и построчная озвучка PDF, а также устранён ряд критических дефектов (бесконечное восстановление весов Silero, падения при синтезе смешанного RU/EN текста, «вечная загрузка» PDF, потеря книг при импорте бэкапа). Исходный закрытый ключ подписи недоступен, поэтому используется публичный ключ преемственности (см. выше).
 
-Что сделано в этой версии:
-
-- **PDF открывается как PDF** — сразу постраничный режим, документ не
-  подменяется текстовым представлением. Извлечение встроенного текста (и
-  OCR сканов, PP-OCRv5 Mobile) идёт **в фоне** и готовит текст для поиска —
-  без задержки открытия.
-- **Устранена «вечная загрузка»**: открытие больше не ждёт извлечения
-  текста/OCR; у PDF-движка — тайм-аут ожидания (вместо вечного зависания
-  теперь понятная ошибка); импорт выполняется в двух потоках.
-- **Диагностика пишет реальные тексты ошибок** (`js_error`, `bridge_*`,
-  `import_failed`) — экспорт журнала из приложения стал информативным.
-- Починен импорт резервной копии (переписанный `applyManifest`); постоянная
-  подпись — установка обновлением поверх предыдущих сборок.
-
-Тесты (`gradle :app:testDebugUnitTest`, Robolectric): **9/9** —
-бэкап ZIP/JSON; импорт+открытие TXT/PDF/EPUB/FB2/DOCX; открытие PDF < 10 с
-и нахождение извлечённого текста поиском; маршрутизация всех 42 действий
-JavaScript-моста.
-
-Подпись APK: SHA-256 сертификата `eee8ecc4432da51f1e5e606c3a19883199637740a06699e5c728d4d72e4ac72e`.
-Сборка этой версии: versionCode 13, versionName `1.6.4-pdf-ocr`, arm64-v8a.
-(Предыдущие: v1.6.2 — [`releases/1.6.2/`](releases/1.6.2/), cat-сборка.)
+Модели и библиотеки третьих сторон: ONNX Runtime, Silero, PP-OCRv5 Mobile (Apache 2.0, см. `app/src/main/assets/ocr/ppocrv5_mobile/NOTICE.txt`), PDFBox-Android, RHVoice, sherpa-onnx.

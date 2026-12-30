@@ -1,15 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="9"
-    android:versionName="1.6.0"
-    android:compileSdkVersion="33"
-    android:compileSdkVersionCodename="13"
-    package="app.lista.reader.neural"
-    platformBuildVersionCode="33"
-    platformBuildVersionName="13">
-    <uses-sdk
-        android:minSdkVersion="24"
-        android:targetSdkVersion="33"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32"/>
@@ -26,7 +16,6 @@
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:supportsRtl="true"
-        android:extractNativeLibs="true"
         android:usesCleartextTraffic="false"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:requestLegacyExternalStorage="true">

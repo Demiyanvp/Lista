@@ -1,31 +1,24 @@
-name: Android APK
+name: Android release
 
 on:
-  workflow_dispatch:
   push:
-    branches: ["arena/84b117bb-lista"]
-    paths:
-      - "app/**"
-      - "code/**"
-      - "scripts/**"
-      - "*.gradle"
-      - "settings.gradle"
-      - ".github/workflows/android-apk.yml"
-      - "lista-binaries.zip.part-*"
+    branches: ["main", "release/**"]
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build-debug-apk:
-    name: Build debug APK
+  build-and-release:
+    name: Build and publish APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v5
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
@@ -34,50 +27,62 @@ jobs:
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           if [[ ! -d "$SDK_ROOT" ]]; then
-            echo "Android SDK was not found on the GitHub runner at $SDK_ROOT" >&2
+            echo "Android SDK not found at $SDK_ROOT" >&2
             exit 1
           fi
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
-      - name: Install Android platform
+      - name: Install Android platform and build tools
         run: |
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Restore bundled APK assets
-        run: bash scripts/prepare-android-build.sh
+      - name: Run unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
 
-      - name: Build debug APK
-        shell: bash
+      - name: Build release APK
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Verify APK and prepare release assets
         run: |
-          set +e
-          gradle --no-daemon :app:assembleDebug > gradle-build.log 2>&1
-          result=$?
-          cat gradle-build.log
-          if [[ $result -ne 0 ]]; then
-            {
-              echo '### Gradle build failure (last 80 lines)'
-              echo '```text'
-              tail -n 80 gradle-build.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            tail -n 20 gradle-build.log | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-          fi
-          exit "$result"
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          VERSION="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")"
+          VCODE="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APK_NAME=Lista-${VERSION}.apk" >> "$GITHUB_ENV"
+          cp "$APK" "Lista-${VERSION}.apk"
+          sha256sum "Lista-${VERSION}.apk" > "Lista-${VERSION}.apk.sha256"
+          echo "Built Lista ${VERSION} (versionCode ${VCODE})"
+          cat "Lista-${VERSION}.apk.sha256"
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lista-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: "Lista-${{ env.VERSION }}"
+          path: |
+            ${{ env.APK_NAME }}
+            ${{ env.APK_NAME }}.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ env.VERSION }}"
+          name: "Листа ${{ env.VERSION }}"
+          body_path: RELEASE_NOTES.md
+          files: |
+            ${{ env.APK_NAME }}
+            ${{ env.APK_NAME }}.sha256
+          make_latest: true
+          fail_on_unmatched_files: true

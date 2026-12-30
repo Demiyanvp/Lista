@@ -1357,180 +1357,92 @@ public final class SileroNeuralBackend implements OfflineTtsBackend {
         throw new java.io.IOException("Missing fp16_weights.bin");
      */
     /* JADX WARN: Finally extract failed */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-    */
-    public static void reconstructModelsIfNeeded(File file) throws IOException {
-        File file2 = file;
-        String str = "COS";
-        File file3 = new File(file2, "reconstruct.tsv");
-        if (!file3.isFile()) {
+    /**
+     * Reconstructs the Silero v5.6 model weights from the TSV patch manifest.
+     *
+     * Manifest columns: kind, target file name, byte offset, element count,
+     * plus source offset for FP16 rows. COS/SIN rows generate float64 tables.
+     * Each row writes exactly (count * element size) bytes at its offset; no
+     * row may clobber bytes outside its own slot.
+     */
+    public static void reconstructModelsIfNeeded(File dir) throws IOException {
+        File tsv = new File(dir, "reconstruct.tsv");
+        if (!tsv.isFile()) {
             TtsDiag.log("info", "tts_reconstruct", "no_tsv_skip");
             return;
         }
         TtsDiag.log("info", "tts_reconstruct", "start");
-        File file4 = new File(file2, "fp16_weights.bin");
-        RandomAccessFile randomAccessFile = file4.isFile() ? new RandomAccessFile(file4, "r") : null;
-        HashMap hashMap = new HashMap();
-        try {
-            BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(new FileInputStream(file3), StandardCharsets.UTF_8));
-            try {
-            byte[] bArr = new byte[65536];
-            byte[] bArr2 = new byte[131072];
-            int rows = 0;
-            while (true) {
-                String readLine = bufferedReader.readLine();
-                if (readLine != null) {
-                    String trim = readLine.trim();
-                    if (!trim.isEmpty()) {
-                        rows++;
-                        String[] split = trim.split("\t");
-                            String str2 = split[TYPE_STATEMENT];
-                            String str3 = split[TYPE_WH_QUESTION];
-                            long parseLong = Long.parseLong(split[2]);
-                            RandomAccessFile randomAccessFile2 = (RandomAccessFile) hashMap.get(str3);
-                            if (randomAccessFile2 == null) {
-                                randomAccessFile2 = new RandomAccessFile(new File(file2, str3), "rw");
-                                hashMap.put(str3, randomAccessFile2);
-                            }
-                            int i = 8;
-                            if (!str.equals(str2) && !"SIN".equals(str2)) {
-                                if ("FP16".equals(str2)) {
-                                    if (randomAccessFile == null) {
-                                        TtsDiag.log("warn", "tts_reconstruct", "fp16_source_missing rows=" + rows);
-                                        break;
-                                    }
-                                    int parseInt = Integer.parseInt(split[TYPE_ALTERNATIVE_QUESTION]);
-                                    randomAccessFile.seek(Long.parseLong(split[TYPE_TAG_QUESTION]));
-                                    randomAccessFile2.seek(parseLong);
-                                    while (parseInt > 0) {
-                                        int min = Math.min(parseInt, 32768);
-                                        randomAccessFile.readFully(bArr, TYPE_STATEMENT, min * 2);
-                                        int i2 = TYPE_STATEMENT;
-                                        int i3 = TYPE_STATEMENT;
-                                        while (i3 < min) {
-                                            int i4 = i3 * 2;
-                                            int halfToFloatBits = halfToFloatBits(((bArr[i4 + TYPE_WH_QUESTION] & 255) << i) | (bArr[i4] & 255));
-                                            int i5 = i2 + TYPE_WH_QUESTION;
-                                            bArr2[i2] = (byte) halfToFloatBits;
-                                            int i6 = i5 + TYPE_WH_QUESTION;
-                                            bArr2[i5] = (byte) (halfToFloatBits >>> 8);
-                                            int i7 = i6 + TYPE_WH_QUESTION;
-                                            bArr2[i6] = (byte) (halfToFloatBits >>> 16);
-                                            i2 = i7 + TYPE_WH_QUESTION;
-                                            bArr2[i7] = (byte) (halfToFloatBits >>> 24);
-                                            i3 += TYPE_WH_QUESTION;
-                                            i = 8;
-                                        }
-                                        randomAccessFile2.write(bArr2, TYPE_STATEMENT, min * TYPE_TAG_QUESTION);
-                                        parseInt -= min;
-                                        i = 8;
-                                    }
-                                    continue;
-                                }
-                                file2 = file;
-                                file3 = file3;
-                                bArr = bArr;
-                                bArr2 = bArr2;
-                                str = str;
-                                file4 = file4;
-                            }
-                            boolean equals = str.equals(str2);
-                            int parseInt2 = Integer.parseInt(split[TYPE_ALTERNATIVE_QUESTION]);
-                            long[] jArr = new long[parseInt2];
-                            double d = 6.283185307179586d / parseInt2;
-                            for (int i8 = TYPE_STATEMENT; i8 < parseInt2; i8 += TYPE_WH_QUESTION) {
-                                double d2 = i8 * d;
-                                jArr[i8] = Double.doubleToRawLongBits(equals ? Math.cos(d2) : Math.sin(d2));
-                            }
-                            byte[] bArr3 = new byte[parseInt2 * 8];
-                            randomAccessFile2.seek(parseLong);
-                            int i9 = TYPE_STATEMENT;
-                            while (i9 < parseInt2) {
-                                int i10 = TYPE_STATEMENT;
-                                int i11 = TYPE_STATEMENT;
-                                int i12 = TYPE_STATEMENT;
-                                while (i10 < parseInt2) {
-                                    byte[] bArr4 = bArr;
-                                    byte[] bArr5 = bArr2;
-                                    long j = jArr[i11];
-                                    int i13 = i12 + TYPE_WH_QUESTION;
-                                    String str4 = str;
-                                    bArr3[i12] = (byte) j;
-                                    int i14 = i13 + TYPE_WH_QUESTION;
-                                    File file5 = file3;
-                                    File file6 = file4;
-                                    bArr3[i13] = (byte) (j >>> 8);
-                                    int i15 = i14 + TYPE_WH_QUESTION;
-                                    RandomAccessFile randomAccessFile3 = randomAccessFile2;
-                                    bArr3[i14] = (byte) (j >>> 16);
-                                    int i16 = i15 + TYPE_WH_QUESTION;
-                                    bArr3[i15] = (byte) (j >>> 24);
-                                    int i17 = i16 + TYPE_WH_QUESTION;
-                                    bArr3[i16] = (byte) (j >>> 32);
-                                    int i18 = i17 + TYPE_WH_QUESTION;
-                                    bArr3[i17] = (byte) (j >>> 40);
-                                    int i19 = i18 + TYPE_WH_QUESTION;
-                                    bArr3[i18] = (byte) (j >>> 48);
-                                    i12 = i19 + TYPE_WH_QUESTION;
-                                    bArr3[i19] = (byte) (j >>> 56);
-                                    i11 += i9;
-                                    if (i11 >= parseInt2) {
-                                        i11 -= parseInt2;
-                                    }
-                                    i10 += TYPE_WH_QUESTION;
-                                    file3 = file5;
-                                    bArr = bArr4;
-                                    bArr2 = bArr5;
-                                    randomAccessFile2 = randomAccessFile3;
-                                    str = str4;
-                                    file4 = file6;
-                                }
-                                String str5 = str;
-                                File file7 = file3;
-                                File file8 = file4;
-                                byte[] bArr6 = bArr;
-                                byte[] bArr7 = bArr2;
-                                randomAccessFile2.write(bArr3);
-                                i9 += TYPE_WH_QUESTION;
-                                file3 = file7;
-                                bArr = bArr6;
-                                bArr2 = bArr7;
-                                str = str5;
-                                file4 = file8;
-                            }
-                            file2 = file;
-                            file3 = file3;
-                            bArr = bArr;
-                            bArr2 = bArr2;
-                            str = str;
-                            file4 = file4;
-                        }
-                    } else {
-                        File file9 = file3;
-                        File file10 = file4;
-                        TtsDiag.log("info", "tts_reconstruct", "done rows=" + rows);
-                        bufferedReader.close();
-                        Iterator it = hashMap.values().iterator();
-                        while (it.hasNext()) {
-                            IoUtils.closeQuietly((RandomAccessFile) it.next());
-                        }
-                        IoUtils.closeQuietly(randomAccessFile);
-                        file10.delete();
-                        file9.delete();
-                        return;
-                    }
+        File fp16Source = new File(dir, "fp16_weights.bin");
+        RandomAccessFile fp16 = fp16Source.isFile() ? new RandomAccessFile(fp16Source, "r") : null;
+        Map<String, RandomAccessFile> targets = new HashMap<>();
+        int rows = 0;
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(tsv), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+                rows++;
+                String[] parts = trimmed.split("\t");
+                String kind = parts[0];
+                String targetName = parts[1];
+                long offset = Long.parseLong(parts[2]);
+                int count = Integer.parseInt(parts[3]);
+
+                RandomAccessFile target = targets.get(targetName);
+                if (target == null) {
+                    target = new RandomAccessFile(new File(dir, targetName), "rw");
+                    targets.put(targetName, target);
                 }
-            } finally {
+                target.seek(offset);
+
+                if ("FP16".equals(kind)) {
+                    if (fp16 == null) {
+                        TtsDiag.log("warn", "tts_reconstruct", "fp16_source_missing rows=" + rows);
+                        break;
+                    }
+                    fp16.seek(Long.parseLong(parts[4]));
+                    byte[] halfBytes = new byte[65536];
+                    byte[] floatBytes = new byte[131072];
+                    int remaining = count;
+                    while (remaining > 0) {
+                        int batch = Math.min(remaining, 32768);
+                        fp16.readFully(halfBytes, 0, batch * 2);
+                        for (int i = 0; i < batch; i++) {
+                            int half = ((halfBytes[i * 2 + 1] & 0xFF) << 8) | (halfBytes[i * 2] & 0xFF);
+                            int bits = halfToFloatBits(half);
+                            int o = i * 4;
+                            floatBytes[o] = (byte) bits;
+                            floatBytes[o + 1] = (byte) (bits >>> 8);
+                            floatBytes[o + 2] = (byte) (bits >>> 16);
+                            floatBytes[o + 3] = (byte) (bits >>> 24);
+                        }
+                        target.write(floatBytes, 0, batch * 4);
+                        remaining -= batch;
+                    }
+                } else if ("COS".equals(kind) || "SIN".equals(kind)) {
+                    double step = 2.0 * Math.PI / count;
+                    boolean cos = "COS".equals(kind);
+                    byte[] table = new byte[count * 8];
+                    for (int i = 0; i < count; i++) {
+                        long bits = Double.doubleToRawLongBits(cos ? Math.cos(i * step) : Math.sin(i * step));
+                        int o = i * 8;
+                        for (int b = 0; b < 8; b++) {
+                            table[o + b] = (byte) (bits >>> (b * 8));
+                        }
+                    }
+                    target.write(table);
+                }
             }
-        } catch (Throwable th) {
-            Iterator it2 = hashMap.values().iterator();
-            while (it2.hasNext()) {
-                IoUtils.closeQuietly((RandomAccessFile) it2.next());
+        } finally {
+            for (RandomAccessFile target : targets.values()) {
+                IoUtils.closeQuietly(target);
             }
-            IoUtils.closeQuietly(randomAccessFile);
-            throw th;
+            IoUtils.closeQuietly(fp16);
         }
+        TtsDiag.log("info", "tts_reconstruct", "done rows=" + rows);
+        fp16Source.delete();
+        tsv.delete();
     }
 
     private static void closeQuietly(AutoCloseable autoCloseable) {
