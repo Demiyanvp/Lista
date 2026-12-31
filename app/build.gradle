@@ -10,21 +10,32 @@ android {
         applicationId 'app.lista.reader.neural'
         minSdk 24
         targetSdk 33
-        versionCode 21
-        versionName '1.6.6'
+        versionCode 23
+        versionName '1.7.0'
     }
 
-    // Public update-continuity signing key (certificate SHA-256
-    // eee8ecc4...ac72e): every build is signed with the same key so it can be
-    // installed over earlier Lista builds. This is NOT a security boundary;
-    // override via LISTA_KEYSTORE_PASSWORD / LISTA_KEY_PASSWORD / LISTA_KEYSTORE_FILE
-    // when moving to a private release key.
+    // Android signing certificates
+    // - debug builds: lista-debug.keystore (throwaway dev key, NOT for releases)
+    // - release builds: lista-release.keystore (the release certificate used to
+    //   publish Lista releases). Changing this certificate breaks update
+    //   continuity: the new APK cannot be installed over an APK signed with a
+    //   different key, so users must uninstall first.
+    // Override via LISTA_KEYSTORE_FILE / LISTA_KEYSTORE_PASSWORD / LISTA_KEY_PASSWORD
+    // when moving keys into CI secrets.
+    def debugKeystoreFile = System.getenv('LISTA_DEBUG_KEYSTORE_FILE')
+    def debugStorePass = System.getenv('LISTA_DEBUG_KEYSTORE_PASSWORD') ?: 'lista12345'
     def keystoreFile = System.getenv('LISTA_KEYSTORE_FILE')
-    def storePass = System.getenv('LISTA_KEYSTORE_PASSWORD') ?: 'lista12345'
+    def storePass = System.getenv('LISTA_KEYSTORE_PASSWORD') ?: 'Lista#2026Rel!'
     def keyPass = System.getenv('LISTA_KEY_PASSWORD') ?: storePass
     signingConfigs {
+        debug {
+            storeFile debugKeystoreFile ? file(debugKeystoreFile) : file('keystore/lista-debug.keystore')
+            storePassword debugStorePass
+            keyAlias 'lista'
+            keyPassword System.getenv('LISTA_DEBUG_KEY_PASSWORD') ?: debugStorePass
+        }
         stable {
-            storeFile keystoreFile ? file(keystoreFile) : file('keystore/lista-debug.keystore')
+            storeFile keystoreFile ? file(keystoreFile) : file('keystore/lista-release.keystore')
             storePassword storePass
             keyAlias 'lista'
             keyPassword keyPass
@@ -33,7 +44,7 @@ android {
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.stable
+            signingConfig signingConfigs.debug
         }
         release {
             signingConfig signingConfigs.stable

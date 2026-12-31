@@ -522,45 +522,41 @@ public class ListaDb extends SQLiteOpenHelper {
         }
     }
 
-    /* JADX WARN: Removed duplicated region for block: B:13:0x002d A[Catch: JSONException -> 0x00b0, all -> 0x00b4, LOOP:0: B:10:0x0027->B:13:0x002d, LOOP_END, TRY_LEAVE, TryCatch #3 {JSONException -> 0x00b0, all -> 0x00b4, blocks: (B:11:0x0027, B:13:0x002d), top: B:10:0x0027, outer: #1 }] */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-    */
-    public synchronized JSONArray listBookmarks(String str) {
-        JSONArray jSONArray;
-        Cursor rawQuery;
-        jSONArray = new JSONArray();
-        SQLiteDatabase readableDatabase = getReadableDatabase();
-        if (str != null && !str.isEmpty()) {
-            rawQuery = readableDatabase.rawQuery("SELECT bm.*, b.title AS book_title, b.author AS book_author, b.format AS book_format FROM bookmarks bm JOIN books b ON bm.book_id = b.id WHERE bm.book_id=? ORDER BY bm.unit_index ASC, bm.unit_progress ASC", new String[]{str});
-            while (rawQuery.moveToNext()) {
+    /**
+     * Returns bookmarks for one book (bookId non-empty) or across the whole
+     * library (bookId empty/null) for the "Избранные мысли" tab.
+     */
+    public synchronized JSONArray listBookmarks(String bookId) {
+        JSONArray result = new JSONArray();
+        boolean byBook = bookId != null && !bookId.isEmpty();
+        String sql = "SELECT bm.*, b.title AS book_title, b.author AS book_author, b.format AS book_format"
+                + " FROM bookmarks bm JOIN books b ON bm.book_id = b.id "
+                + (byBook ? "WHERE bm.book_id=? ORDER BY bm.unit_index ASC, bm.unit_progress ASC"
+                          : "ORDER BY bm.created_at DESC");
+        Cursor cursor = getReadableDatabase().rawQuery(sql, byBook ? new String[]{bookId} : null);
+        try {
+            while (cursor.moveToNext()) {
                 try {
-                    JSONObject jSONObject = new JSONObject();
-                    jSONObject.put("id", getStr(rawQuery, "id"));
-                    jSONObject.put("bookId", getStr(rawQuery, "book_id"));
-                    jSONObject.put("bookTitle", getStr(rawQuery, "book_title"));
-                    jSONObject.put("bookAuthor", getStr(rawQuery, "book_author"));
-                    jSONObject.put("bookFormat", getStr(rawQuery, "book_format"));
-                    jSONObject.put("unitIndex", getInt(rawQuery, "unit_index"));
-                    jSONObject.put("unitProgress", getDouble(rawQuery, "unit_progress"));
-                    jSONObject.put("overallProgress", getDouble(rawQuery, "overall_progress"));
-                    jSONObject.put("label", getStr(rawQuery, "label"));
-                    jSONObject.put("excerpt", getStr(rawQuery, "excerpt"));
-                    jSONObject.put("createdAt", getLong(rawQuery, "created_at"));
-                    jSONArray.put(jSONObject);
-                } catch (JSONException unused) {
-                } catch (Throwable th) {
-                    rawQuery.close();
-                    throw th;
+                    JSONObject item = new JSONObject();
+                    item.put("id", getStr(cursor, "id"));
+                    item.put("bookId", getStr(cursor, "book_id"));
+                    item.put("bookTitle", getStr(cursor, "book_title"));
+                    item.put("bookAuthor", getStr(cursor, "book_author"));
+                    item.put("bookFormat", getStr(cursor, "book_format"));
+                    item.put("unitIndex", getInt(cursor, "unit_index"));
+                    item.put("unitProgress", getDouble(cursor, "unit_progress"));
+                    item.put("overallProgress", getDouble(cursor, "overall_progress"));
+                    item.put("label", getStr(cursor, "label"));
+                    item.put("excerpt", getStr(cursor, "excerpt"));
+                    item.put("createdAt", getLong(cursor, "created_at"));
+                    result.put(item);
+                } catch (JSONException ignored) {
                 }
             }
-            rawQuery.close();
+        } finally {
+            cursor.close();
         }
-        rawQuery = readableDatabase.rawQuery("SELECT bm.*, b.title AS book_title, b.author AS book_author, b.format AS book_format FROM bookmarks bm JOIN books b ON bm.book_id = b.id ORDER BY bm.created_at DESC", null);
-        while (rawQuery.moveToNext()) {
-        }
-        rawQuery.close();
-        return jSONArray;
+        return result;
     }
 
     /* JADX WARN: Code restructure failed: missing block: B:28:0x0007, code lost:
@@ -607,47 +603,43 @@ public class ListaDb extends SQLiteOpenHelper {
         getWritableDatabase().delete("bookmarks", "id=?", new String[]{str});
     }
 
-    /* JADX WARN: Removed duplicated region for block: B:13:0x002d A[Catch: JSONException -> 0x00c6, all -> 0x00ca, LOOP:0: B:10:0x0027->B:13:0x002d, LOOP_END, TRY_LEAVE, TryCatch #3 {JSONException -> 0x00c6, all -> 0x00ca, blocks: (B:11:0x0027, B:13:0x002d), top: B:10:0x0027, outer: #0 }] */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-    */
-    public synchronized JSONArray listHighlights(String str) {
-        JSONArray jSONArray;
-        Cursor rawQuery;
-        jSONArray = new JSONArray();
-        SQLiteDatabase readableDatabase = getReadableDatabase();
-        if (str != null && !str.isEmpty()) {
-            rawQuery = readableDatabase.rawQuery("SELECT h.*, b.title AS book_title, b.author AS book_author FROM highlights h JOIN books b ON h.book_id = b.id WHERE h.book_id=? ORDER BY h.unit_index ASC, h.created_at ASC", new String[]{str});
-            while (rawQuery.moveToNext()) {
+    /**
+     * Returns highlights for one book (bookId non-empty) or across the whole
+     * library (bookId empty/null) for the "Избранные мысли" tab.
+     */
+    public synchronized JSONArray listHighlights(String bookId) {
+        JSONArray result = new JSONArray();
+        boolean byBook = bookId != null && !bookId.isEmpty();
+        String sql = "SELECT h.*, b.title AS book_title, b.author AS book_author"
+                + " FROM highlights h JOIN books b ON h.book_id = b.id "
+                + (byBook ? "WHERE h.book_id=? ORDER BY h.unit_index ASC, h.created_at ASC"
+                          : "ORDER BY h.created_at DESC");
+        Cursor cursor = getReadableDatabase().rawQuery(sql, byBook ? new String[]{bookId} : null);
+        try {
+            while (cursor.moveToNext()) {
                 try {
-                    JSONObject jSONObject = new JSONObject();
-                    jSONObject.put("id", getStr(rawQuery, "id"));
-                    jSONObject.put("bookId", getStr(rawQuery, "book_id"));
-                    jSONObject.put("bookTitle", getStr(rawQuery, "book_title"));
-                    jSONObject.put("bookAuthor", getStr(rawQuery, "book_author"));
-                    jSONObject.put("unitIndex", getInt(rawQuery, "unit_index"));
-                    jSONObject.put("unitTitle", getStr(rawQuery, "unit_title"));
-                    jSONObject.put("quote", getStr(rawQuery, "quote"));
-                    jSONObject.put("contextPrefix", getStr(rawQuery, "context_prefix"));
-                    jSONObject.put("contextSuffix", getStr(rawQuery, "context_suffix"));
-                    jSONObject.put("note", getStr(rawQuery, "note"));
-                    jSONObject.put("color", getStr(rawQuery, "color"));
-                    jSONObject.put("overallProgress", getDouble(rawQuery, "overall_progress"));
-                    jSONObject.put("createdAt", getLong(rawQuery, "created_at"));
-                    jSONArray.put(jSONObject);
-                } catch (JSONException unused) {
-                } catch (Throwable th) {
-                    rawQuery.close();
-                    throw th;
+                    JSONObject item = new JSONObject();
+                    item.put("id", getStr(cursor, "id"));
+                    item.put("bookId", getStr(cursor, "book_id"));
+                    item.put("bookTitle", getStr(cursor, "book_title"));
+                    item.put("bookAuthor", getStr(cursor, "book_author"));
+                    item.put("unitIndex", getInt(cursor, "unit_index"));
+                    item.put("unitTitle", getStr(cursor, "unit_title"));
+                    item.put("quote", getStr(cursor, "quote"));
+                    item.put("contextPrefix", getStr(cursor, "context_prefix"));
+                    item.put("contextSuffix", getStr(cursor, "context_suffix"));
+                    item.put("note", getStr(cursor, "note"));
+                    item.put("color", getStr(cursor, "color"));
+                    item.put("overallProgress", getDouble(cursor, "overall_progress"));
+                    item.put("createdAt", getLong(cursor, "created_at"));
+                    result.put(item);
+                } catch (JSONException ignored) {
                 }
             }
-            rawQuery.close();
+        } finally {
+            cursor.close();
         }
-        rawQuery = readableDatabase.rawQuery("SELECT h.*, b.title AS book_title, b.author AS book_author FROM highlights h JOIN books b ON h.book_id = b.id ORDER BY h.created_at DESC", null);
-        while (rawQuery.moveToNext()) {
-        }
-        rawQuery.close();
-        return jSONArray;
+        return result;
     }
 
     /* JADX WARN: Can't wrap try/catch for region: R(21:(3:46|47|(1:49)(20:50|5|(1:7)(1:45)|8|(1:10)(1:44)|11|(1:13)(1:43)|14|(1:16)(1:42)|17|(1:19)(1:41)|20|(1:22)(1:40)|23|(5:28|29|30|31|32)|39|29|30|31|32))|4|5|(0)(0)|8|(0)(0)|11|(0)(0)|14|(0)(0)|17|(0)(0)|20|(0)(0)|23|(6:25|28|29|30|31|32)|39|29|30|31|32) */
